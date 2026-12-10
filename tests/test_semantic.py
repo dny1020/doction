@@ -7,6 +7,7 @@ embedding is driven explicitly via embeddings.drain_pending() for determinism.
 import importlib
 import os
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -261,6 +262,29 @@ def test_real_onnx_embedder_similarity():
     )
     sims = vecs @ vecs[0]
     assert sims[2] > sims[1]  # sip-related closer than coffee
+
+
+@pytest.mark.skipif(
+    not os.path.exists(os.environ.get("REAL_MODEL_PATH", "/nonexistent")),
+    reason="real ONNX model not present (set REAL_MODEL_PATH to run)",
+)
+def test_real_onnx_encode_por_lotes_equivale_a_uno_solo():
+    """Partir un batch grande en lotes conserva el orden y el significado de los vectores.
+
+    No son idénticos bit a bit: el modelo es int8 y el padding del batch afecta la escala.
+    """
+    import app.embeddings as emb
+
+    os.environ["MODEL_DIR"] = os.path.dirname(os.environ["REAL_MODEL_PATH"])
+    importlib.reload(emb)
+    textos = [
+        f"sip proxy routing numero {i} " * (1 + i % 5) for i in range(emb.TAMANO_LOTE * 2 + 3)
+    ]
+    embedder = emb._OnnxEmbedder()
+    juntos = embedder.encode(textos)
+    sueltos = np.concatenate([embedder.encode([t]) for t in textos])
+    assert juntos.shape == (len(textos), emb.EMBED_DIM)
+    assert (juntos * sueltos).sum(axis=1).min() > 0.97
 
 
 # ── Reciprocal rank fusion ───────────────────────────────────────────────────

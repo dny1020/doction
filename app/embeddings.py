@@ -71,6 +71,18 @@ def _l2_normalize(mat: np.ndarray) -> np.ndarray:
 
 # ── Encoders ─────────────────────────────────────────────────────────────────
 
+# Sin arena, onnxruntime devuelve la memoria al terminar cada run; con ella se queda con
+# el pico del batch más grande (1,5 GB con una página de 167 chunks, medido).
+TAMANO_LOTE = 16
+
+
+def _sesion_onnx(ruta: str):
+    import onnxruntime as ort
+
+    opciones = ort.SessionOptions()
+    opciones.enable_cpu_mem_arena = False
+    return ort.InferenceSession(ruta, opciones, providers=["CPUExecutionProvider"])
+
 
 class _OnnxEmbedder:
     """MiniLM int8 over onnxruntime: mean-pooling then L2 normalize."""
@@ -78,13 +90,12 @@ class _OnnxEmbedder:
     name = "all-MiniLM-L6-v2-int8"
 
     def __init__(self) -> None:
-        import onnxruntime as ort
         from tokenizers import Tokenizer
 
         self._tok = Tokenizer.from_file(TOKENIZER_PATH)
         self._tok.enable_truncation(max_length=MAX_TOKENS)
         self._tok.enable_padding()
-        self._sess = ort.InferenceSession(MODEL_PATH, providers=["CPUExecutionProvider"])
+        self._sess = _sesion_onnx(MODEL_PATH)
         self._inputs = set()
         for model_input in self._sess.get_inputs():
             self._inputs.add(model_input.name)
@@ -92,6 +103,10 @@ class _OnnxEmbedder:
     def encode(self, texts: list[str]) -> np.ndarray:
         if not texts:
             return np.zeros((0, EMBED_DIM), dtype=np.float32)
+        lotes = [texts[i : i + TAMANO_LOTE] for i in range(0, len(texts), TAMANO_LOTE)]
+        return np.concatenate([self._encode_lote(lote) for lote in lotes])
+
+    def _encode_lote(self, texts: list[str]) -> np.ndarray:
         encs = self._tok.encode_batch(texts)
         input_ids = np.array([e.ids for e in encs], dtype=np.int64)
         attention = np.array([e.attention_mask for e in encs], dtype=np.int64)
@@ -127,13 +142,12 @@ class _OnnxReranker:
     name = "ms-marco-MiniLM-L-6-v2-int8"
 
     def __init__(self) -> None:
-        import onnxruntime as ort
         from tokenizers import Tokenizer
 
         self._tok = Tokenizer.from_file(RERANKER_TOKENIZER_PATH)
         self._tok.enable_truncation(max_length=MAX_TOKENS)
         self._tok.enable_padding()
-        self._sess = ort.InferenceSession(RERANKER_MODEL_PATH, providers=["CPUExecutionProvider"])
+        self._sess = _sesion_onnx(RERANKER_MODEL_PATH)
         self._inputs = {model_input.name for model_input in self._sess.get_inputs()}
 
     def score(self, query: str, texts: list[str]) -> np.ndarray:
