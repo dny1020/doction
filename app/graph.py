@@ -19,10 +19,10 @@ def pagerank(matrix: np.ndarray, *, damping: float = 0.85, iters: int = 50) -> n
     n = matrix.shape[0]
     if n == 0:
         return np.zeros(0, dtype=np.float64)
-    m = matrix.astype(np.float64)
+    m = matrix.astype(np.float32)
     row_sums = m.sum(axis=1, keepdims=True)
     dangling = row_sums.ravel() == 0.0
-    m = np.divide(m, row_sums, out=np.zeros_like(m), where=row_sums > 0)
+    np.divide(m, row_sums, out=m, where=row_sums > 0)
 
     rank = np.full(n, 1.0 / n)
     for _ in range(iters):
@@ -73,7 +73,7 @@ def link_insights(workspace_id: int, *, top: int = 10) -> dict:
     slug_index = {p.slug: i for i, p in enumerate(pages)}
     id_index = {p.id: i for i, p in enumerate(pages)}
 
-    adj = np.zeros((n, n), dtype=np.float64)
+    adj = np.zeros((n, n), dtype=np.float32)
     broken: dict[str, list[str]] = {}
     for edge in links:
         src = id_index.get(edge.src_page_id)
@@ -135,7 +135,7 @@ def workspace_graph(workspace_id: int, *, limit: int = GRAPH_NODE_LIMIT) -> dict
     id_index = {p.id: i for i, p in enumerate(pages)}
     n = len(pages)
 
-    adj = np.zeros((n, n), dtype=np.float64)
+    adj = np.zeros((n, n), dtype=np.float32)
     broken: list[tuple[int, str]] = []
     for edge in links:
         src = id_index.get(edge.src_page_id)

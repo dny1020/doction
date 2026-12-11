@@ -123,6 +123,8 @@ RUN useradd --uid 1000 --create-home doction \
     && chown -R doction:doction /data /logs
 USER doction
 
+ENV MALLOC_ARENA_MAX=2
+
 EXPOSE 8000
 
 CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

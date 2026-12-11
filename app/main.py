@@ -1349,7 +1349,7 @@ async def upload_image(request: Request, file: UploadFile = File(...)):
     """Takes an image pasted or dragged into the editor, stores it under a name derived
     from its hash, and returns the URL to insert as markdown."""
     uid = _api_user(request)
-    data = await file.read()
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="File too large (max 5 MB)")
     ext = _image_extension(file.content_type, data)
@@ -1386,6 +1386,9 @@ def _login_too_many(key: str) -> bool:
 
 
 def _login_record_failure(key: str) -> None:
+    if len(_login_attempts) > 1000:
+        for k in list(_login_attempts):
+            _login_too_many(k)
     _login_attempts.setdefault(key, []).append(datetime.now(UTC))
 
 
