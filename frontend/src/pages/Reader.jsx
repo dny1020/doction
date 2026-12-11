@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router'
 import { MoreHorizontal } from 'lucide-react'
-import { api, isAbort } from '../api.js'
+import { api, isAbort, withWorkspace } from '../api.js'
 import { useI18n } from '../i18n.jsx'
 import { newPagePath, pagePath, wsPath } from '../routes.js'
 import { useToast } from '../components/Toast.jsx'
@@ -73,6 +73,35 @@ export default function Reader() {
   }, [])
 
   useDocumentTitle(view ? view.title : null, ws)
+
+  // The page is drawn from tokens that depend on the theme, so the print always uses the
+  // light one and puts the reader's theme back afterwards.
+  function exportarPdf() {
+    setMenuOpen(false)
+    const raiz = document.documentElement
+    const tema = raiz.dataset.theme
+    raiz.dataset.theme = 'light'
+    window.print()
+    if (tema === undefined) delete raiz.dataset.theme
+    else raiz.dataset.theme = tema
+  }
+
+  async function descargarMarkdown() {
+    setMenuOpen(false)
+    try {
+      const respuesta = await fetch(withWorkspace('/api/pages/' + slug + '/raw'), {
+        credentials: 'same-origin',
+      })
+      if (!respuesta.ok) throw new Error('Error ' + respuesta.status)
+      const enlace = document.createElement('a')
+      enlace.href = URL.createObjectURL(await respuesta.blob())
+      enlace.download = slug + '.md'
+      enlace.click()
+      URL.revokeObjectURL(enlace.href)
+    } catch (e) {
+      toast(e.message, 'error')
+    }
+  }
 
   // The top bar shows the title only once this one has scrolled under it, so a page
   // never says its name twice on one screen. The bar's height is the top margin.
@@ -242,6 +271,12 @@ export default function Reader() {
                   className={'avatar-menu' + (menuOpen ? ' open' : '')}
                   inert={!menuOpen}
                 >
+                  <button className="avatar-menu-item" type="button" onClick={exportarPdf}>
+                    {t('export_pdf')}
+                  </button>
+                  <button className="avatar-menu-item" type="button" onClick={descargarMarkdown}>
+                    {t('download_md')}
+                  </button>
                   <button
                     className="avatar-menu-item avatar-menu-item--danger"
                     type="button"

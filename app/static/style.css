@@ -3055,3 +3055,20 @@ html {
 .reminder-notes .prose { font-size: var(--text-base); }
 .page-reminders h2 { margin: 0; font-size: var(--text-lg); }
 @media (max-width: 540px) { .reminders-filters { grid-template-columns: 1fr; } .reminder-row .row-actions { width: 100%; } }
+
+/* === Print ================================================================ */
+/* "Export as PDF" is the browser's print. Only the document goes to paper: the sheet
+   (sidebar, bars, toc, actions) and the paper's own frame stay on screen. */
+@page { size: A4; margin: 18mm 16mm; }
+@media print {
+  .sidebar, .sidebar-overlay, .sidebar-toggle, .sidebar-toggle--show, .app-bar, .toc,
+  .skip-link, .page-actions, .page-reminders, .toasts { display: none !important; }
+  html, body, .layout, .content { background: #fff !important; display: block !important; }
+  .content, .page { margin: 0 !important; padding: 0 !important; max-width: none !important; width: auto !important; }
+  .page { border: 0 !important; box-shadow: none !important; background: #fff !important; }
+  .page::before, .page::after { display: none !important; }
+  .page-header, pre, table, figure, img, .mermaid, blockquote { break-inside: avoid; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  pre { white-space: pre-wrap; overflow: visible; }
+  .prose a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; color: #555; word-break: break-all; }
+}
