@@ -42,6 +42,9 @@ INSTRUCTIONS = (
     "For pending reminders use list_reminders, never semantic search. "
     "create_reminder stores dates and document links. ntfy alerts require the responsible user "
     "to enable notification preferences; list_reminders reports delivery state. "
+    "Use get_knowledge_subgraph for bounded relationship paths. "
+    "Create evidence-backed relations in existing documentation; use propose_knowledge_relation "
+    "when uncertain. Never infer a dependency from similarity alone. "
     "Typed relationships are separate from ordinary wikilinks; archive evidence with "
     "set_knowledge_metadata rather than copying summaries into several pages."
 )
@@ -951,6 +954,20 @@ _KNOWLEDGE_PROPERTIES = {
     "expected_revision": {"type": "integer", "minimum": 1},
     "alias": {"type": "string"},
     "relation_id": {"type": "integer"},
+    "proposal_id": {"type": "integer"},
+    "provenance": {
+        "type": "object",
+        "properties": {
+            "page": {"type": "string"},
+            "revision": {"type": "integer"},
+            "section": {"type": "string"},
+            "reference": {"type": "string"},
+        },
+        "additionalProperties": False,
+    },
+    "depth": {"type": "integer", "minimum": 1, "maximum": 3},
+    "kinds": {"type": "array", "items": {"type": "string"}},
+    "response_budget": {"type": "integer", "minimum": 1, "maximum": 200000},
     "heading": {"type": "string"},
     "offset": {"type": "integer", "minimum": 0},
     "limit": {"type": "integer", "minimum": 1, "maximum": 100},
@@ -964,6 +981,56 @@ _KNOWLEDGE_PROPERTIES = {
     "entity": {"type": "string"},
 }
 _TOOL_FIELDS = {
+    "get_knowledge_subgraph": (
+        ["workspace", "slug", "depth", "limit", "kinds"],
+        ["slug"],
+        (
+            "Read a bounded graph of references and typed relations with paths and "
+            "evidence. Relations stay within one workspace."
+        ),
+    ),
+    "get_relation_catalogue": (
+        ["workspace"],
+        [],
+        "List supported directed relationships and human labels.",
+    ),
+    "propose_knowledge_relation": (
+        ["workspace", "slug", "target", "kind", "evidence", "provenance"],
+        ["slug", "target", "kind", "evidence"],
+        (
+            "Propose an uncertain relationship for review. Rejected proposals remain "
+            "recorded; do not recreate them."
+        ),
+    ),
+    "list_knowledge_relation_proposals": (
+        ["workspace", "slug", "status", "offset", "limit"],
+        [],
+        "Read pending relationship proposals; follow next_offset.",
+    ),
+    "resolve_knowledge_relation_proposal": (
+        ["workspace", "proposal_id", "status"],
+        ["proposal_id", "status"],
+        "Accept or reject a pending proposal atomically. status must be accepted or rejected.",
+    ),
+    "update_knowledge_relation": (
+        [
+            "workspace",
+            "slug",
+            "relation_id",
+            "target",
+            "kind",
+            "evidence",
+            "provenance",
+            "expected_revision",
+        ],
+        ["slug", "relation_id", "target", "kind", "expected_revision"],
+        "Correct an outgoing relationship atomically; expected_revision is the relation revision.",
+    ),
+    "get_knowledge_relation_history": (
+        ["workspace", "slug", "offset", "limit"],
+        ["slug"],
+        "Read relationship changes and their actor without mixing them with Markdown history.",
+    ),
     "get_knowledge_history": (
         ["workspace", "slug", "offset", "limit"],
         ["slug"],
@@ -985,12 +1052,12 @@ _TOOL_FIELDS = {
         "Set typed properties in Markdown frontmatter; use status archived to retain evidence.",
     ),
     "relate_knowledge": (
-        ["workspace", "slug", "target", "kind", "evidence"],
+        ["workspace", "slug", "target", "kind", "evidence", "provenance"],
         ["slug", "target", "kind"],
         "Relate two objects with a typed edge and evidence, without copying content.",
     ),
     "remove_knowledge_relation": (
-        ["workspace", "slug", "relation_id"],
+        ["workspace", "slug", "relation_id", "expected_revision"],
         ["slug", "relation_id"],
         "Remove a typed outgoing relation.",
     ),
@@ -1000,7 +1067,18 @@ _TOOL_FIELDS = {
         "Add an unambiguous name for an existing entity, preserving its identity.",
     ),
     "query_knowledge_context": (
-        ["query", "workspaces", "budget", "limit", "type", "status", "as_of", "entity"],
+        [
+            "query",
+            "workspaces",
+            "budget",
+            "limit",
+            "type",
+            "status",
+            "as_of",
+            "entity",
+            "depth",
+            "response_budget",
+        ],
         ["query"],
         "Retrieve context across authorized workspaces with a global budget and relation filters. "
         "Active objects by default.",
@@ -1087,6 +1165,28 @@ TOOLS.append(
 )
 
 for _tool in TOOLS:
+    _mutating = _tool["name"].startswith(
+        (
+            "create_",
+            "update_",
+            "upsert_",
+            "delete_",
+            "remove_",
+            "restore_",
+            "rename_",
+            "move_",
+            "set_",
+            "add_",
+            "relate_",
+            "propose_",
+            "resolve_",
+            "retry_",
+        )
+    )
+    _tool["annotations"] = {
+        "readOnlyHint": not _mutating,
+        "destructiveHint": _tool["name"].startswith(("delete_", "remove_")),
+    }
     if _tool["name"] in {"get_page", "read_page_raw", "get_knowledge_object"}:
         _tool["description"] += (
             " Returns graph_context; use its guidance to consult related evidence."

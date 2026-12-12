@@ -94,6 +94,7 @@ POST   /api/workspaces
 DELETE /api/workspaces/{slug}
 PUT    /api/workspaces/{slug}
 GET    /api/workspaces/{slug}/export
+POST   /api/workspaces/import
 GET    /api/workspaces/{slug}/members
 POST   /api/workspaces/{slug}/members
 DELETE /api/workspaces/{slug}/members/{member_id}
@@ -165,7 +166,7 @@ GET    /register
 access token is shown once at creation and stored only as a hash, so a lost token is revoked and
 replaced rather than recovered.
 
-**workspaces** covers creating, sharing and exporting. `export` returns a zip of markdown files,
+**workspaces** covers creating, sharing and exporting. `export` returns a zip of markdown files and a versioned `graph.json` manifest,
 one per page, which is the supported way to take your content elsewhere.
 
 **pages** is the bulk of the surface: the tree, one page's content, the move and rename
@@ -240,3 +241,24 @@ GET /api/notification-settings
 PUT /api/notification-settings
 POST /api/notification-settings/test
 ```
+
+
+### Portable workspace archives
+
+`GET /api/workspaces/{slug}/export` preserves the existing Markdown paths and adds
+`<workspace>/graph.json` (version 1): page identities, titles, hierarchy, aliases, recorded
+Markdown revisions, typed relations, their provenance and relationship proposals. It is an
+application archive, not a replacement for the PostgreSQL backup: account data, uploads and
+the full relation-change audit log are not included. Imported relations receive an import
+history entry; original relation authors and evidence remain in the relation metadata.
+
+`POST /api/workspaces/import` accepts multipart `file` (the ZIP) and `name` (the new workspace
+name). It returns 201 with `slug`, `pages`, `relations` and `proposals`. The archive is validated
+before a single reconstruction transaction, and identities are remapped to the new workspace.
+It never merges into or overwrites an existing workspace. Invalid manifests, duplicate or
+unexpected paths, broken internal references and hierarchy cycles return 400. Compressed and
+expanded input are each limited to 64 MiB, 5,000 pages and 20,000 relationships of each kind.
+Restricted PATs cannot import or export workspaces. Workspace settings offers the same import.
+
+The new knowledge operations below use `POST /api/knowledge/{operation}` with the MCP
+arguments as JSON; see [the MCP contract](mcp.md#connected-knowledge) for inputs and results.

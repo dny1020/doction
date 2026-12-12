@@ -76,7 +76,7 @@ happened. If you are writing your own client, take the same care.
 
 ## The graph
 
-Every wikilink in a workspace is an edge, and `GET /api/graph` serves the whole thing as
+Wikilinks and explicit typed relationships are edges, and `GET /api/graph` serves the graph as
 something drawable:
 
 ```bash
@@ -146,9 +146,31 @@ reproducible between runs.
 
 ## Typed relationships and agent guidance
 
-Wikilinks and the graph view above remain ordinary references. Typed relationships are a separate
-structure: `belongs_to`, `affects` and other kinds are created explicitly through the knowledge tools.
+Wikilinks and the graph view above remain ordinary references. Typed relationships are separately stored claims, included alongside references in the shared
+graph: `belongs_to`, `affects` and other kinds are created explicitly through the knowledge tools.
 New `Decision` and `Incident` pages require a qualifying typed relationship, while existing typed
 pages remain editable without a forced migration. Creating a subpage still does not infer a relation.
 See [required relationships](mcp.md#required-relationships-for-new-typed-pages) for atomic creation,
 validation, token permissions and the graph context agents receive on reads.
+
+
+### Explore and maintain connections
+
+The reading view includes **Connections**, with incoming/outgoing typed edges, natural-language
+labels, evidence, source references and relationship history. Add or correct a connection there;
+page creation also offers document type and initial connections without manually editing JSON.
+New Decisions and Incidents still require their qualifying relationships in the creation transaction.
+The Markdown editor checks the loaded revision: concurrent changes preserve the draft and require
+review before another save.
+
+The graph offers reference/typed filters, a page-centred neighbourhood, direction arrows for typed
+edges and a keyboard-accessible text list. The default graph keeps both origins. Ordinary reference
+edges retain their existing REST fields; typed edges add `origin`, `kind`, `id`, `evidence` and
+`provenance`. The catalogue supplies labels. Evidence and inaccessible neighbours are filtered
+before rendering or traversal. Agents can use the same graph through
+[`get_knowledge_subgraph`](mcp.md#connected-knowledge).
+
+Humans can accept or reject uncertain connections in the reading view. Accepted proposals become
+ordinary typed relations; rejections stay recorded so repeated agent runs do not resurrect them.
+For a reusable archive of Markdown and connections, use
+[workspace export/import](api.md#portable-workspace-archives).

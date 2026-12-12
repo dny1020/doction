@@ -9,6 +9,7 @@ import { useConfirm } from '../components/ConfirmDialog.jsx'
 import Markdown from '../components/Markdown.jsx'
 import PageReminders from '../components/PageReminders.jsx'
 import Toc from '../components/Toc.jsx'
+import KnowledgeConnections from '../components/KnowledgeConnections.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { DocumentSkeleton } from '../components/Skeleton.jsx'
 import { closeOnEscape } from '../components/Sidebar.jsx'
@@ -325,6 +326,7 @@ export default function Reader() {
           </section>
         )}
 
+        <KnowledgeConnections key={ws + '/' + slug} ws={ws} slug={slug} pages={pages} />
         <PageReminders ws={ws} slug={slug} />
 
         {(view.backlinks.length > 0 || view.related.length > 0) && (

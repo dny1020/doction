@@ -8,7 +8,7 @@ rather than turning into a null.
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class _Out(BaseModel):
@@ -237,6 +237,8 @@ class RelatedPage(_Out):
 
 
 class PageView(_Out):
+    revision: int
+    graph_context: dict
     slug: str
     title: str
     content: str
@@ -401,7 +403,18 @@ class Insights(_Out):
     clusters: Clusters
 
 
+class WorkspaceImported(_Out):
+    slug: str
+    pages: int
+    relations: int
+    proposals: int
+
+
 class GraphNode(_Out):
+    type: str | None = None
+    status: str = "active"
+    id: int
+    revision: int
     slug: str
     title: str
     incoming: int
@@ -410,12 +423,18 @@ class GraphNode(_Out):
 
 
 class GraphEdge(_Out):
+    id: int | None = None
+    origin: str = "wikilink"
+    kind: str = "references"
+    evidence: str = ""
+    provenance: dict = Field(default_factory=dict)
     source: str
     target: str
     broken: bool
 
 
 class Graph(_Out):
+    catalogue: list[dict] = Field(default_factory=list)
     nodes: list[GraphNode]
     edges: list[GraphEdge]
     pages: int

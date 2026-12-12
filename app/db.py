@@ -246,6 +246,25 @@ SCHEMA_STATEMENTS: list[LiteralString] = [
         created_at TEXT NOT NULL, UNIQUE (source_id, target_id, kind)
     )""",
     "CREATE INDEX IF NOT EXISTS knowledge_relations_target_idx ON knowledge_relations(target_id)",
+    "ALTER TABLE knowledge_relations ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+    (
+        "ALTER TABLE knowledge_relations ADD COLUMN IF NOT EXISTS provenance_json "
+        "TEXT NOT NULL DEFAULT '{}'"
+    ),
+    """CREATE TABLE IF NOT EXISTS knowledge_relation_history (
+        id BIGSERIAL PRIMARY KEY, workspace_id BIGINT NOT NULL REFERENCES workspaces(id),
+        source_id BIGINT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        target_id BIGINT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        relation_id BIGINT, action TEXT NOT NULL, snapshot_json TEXT NOT NULL,
+        actor TEXT NOT NULL, recorded_at TEXT NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS knowledge_relation_proposals (
+        id BIGSERIAL PRIMARY KEY, source_id BIGINT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        target_id BIGINT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL, evidence TEXT NOT NULL, provenance_json TEXT NOT NULL DEFAULT '{}',
+        actor TEXT NOT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+        resolved_by TEXT, resolved_at TEXT, UNIQUE(source_id, target_id, kind)
+    )""",
     """CREATE TABLE IF NOT EXISTS knowledge_revisions (
         page_id BIGINT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
         revision BIGINT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL,

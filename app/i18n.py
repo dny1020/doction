@@ -669,6 +669,139 @@ _ES.update(
     }
 )
 
+_EN.update(
+    {
+        "connections": "Connections",
+        "connection_add": "Add connection",
+        "connections_empty": "No connections recorded yet.",
+        "connections_truncated": (
+            "Some connections are omitted. Open the related page to explore further."
+        ),
+        "connection_kind": "Relationship",
+        "connection_target": "Target page (slug)",
+        "connection_evidence": "Evidence",
+        "connection_no_evidence": "No evidence was recorded.",
+        "connection_reference": "Code or source reference (optional)",
+        "connection_superseded": (
+            "A newer document supersedes this one. Review its successor "
+            "before using this information."
+        ),
+        "connection_remove_confirm": "Remove this connection? The pages will be kept.",
+        "connection_proposals": "Proposed connections",
+        "accept": "Accept",
+        "reject": "Reject",
+        "load_more": "Load more",
+        "revision": "Revision",
+        "connection_history": "Connection history",
+        "document_properties": "Document type and connections",
+        "document_type": "Document type",
+        "document_untyped": "General document",
+        "initial_connections_hint": (
+            "Decisions must belong to a Project; Incidents must affect a "
+            "Service. Choose existing pages."
+        ),
+        "edit_connections_hint": (
+            "Manage connections from the reading view. Add required "
+            "connections before changing a document to Decision or Incident."
+        ),
+        "editor_conflict": (
+            "This page changed while you were editing. Your draft is kept. "
+            "Open the current version, merge its changes into your draft, "
+            "then acknowledge the review before saving."
+        ),
+        "view_current": "Open current version",
+        "editor_merge_reviewed": "I reviewed and merged the current version",
+        "graph_all_connections": "All connections",
+        "graph_typed": "Typed relationships",
+        "graph_references": "References",
+        "graph_focus": "Explore from",
+        "graph_whole_space": "Whole workspace",
+        "graph_text_view": "Explore connections as a list",
+        "connection_action_created": "Created",
+        "connection_action_updated": "Updated",
+        "connection_action_deleted": "Removed",
+        "connection_action_proposed": "Proposed",
+        "connection_action_accepted": "Accepted",
+        "connection_action_rejected": "Rejected",
+    }
+)
+_ES.update(
+    {
+        "connections": "Conexiones",
+        "connection_add": "Añadir conexión",
+        "connections_empty": "Todavía no hay conexiones registradas.",
+        "connections_truncated": (
+            "Se omiten algunas conexiones. Abre la página relacionada para explorar más."
+        ),
+        "connection_kind": "Relación",
+        "connection_target": "Página destino (slug)",
+        "connection_evidence": "Evidencia",
+        "connection_no_evidence": "No se registró evidencia.",
+        "connection_reference": "Referencia al código o fuente (opcional)",
+        "connection_superseded": (
+            "Un documento posterior sustituye a este. Consulta su sucesor "
+            "antes de usar esta información."
+        ),
+        "connection_remove_confirm": "¿Eliminar esta conexión? Se conservarán las páginas.",
+        "connection_proposals": "Conexiones propuestas",
+        "accept": "Aceptar",
+        "reject": "Rechazar",
+        "load_more": "Cargar más",
+        "revision": "Revisión",
+        "connection_history": "Historial de conexiones",
+        "document_properties": "Tipo de documento y conexiones",
+        "document_type": "Tipo de documento",
+        "document_untyped": "Documento general",
+        "initial_connections_hint": (
+            "Las decisiones deben pertenecer a un Project; los incidentes "
+            "deben afectar a un Service. Selecciona páginas existentes."
+        ),
+        "edit_connections_hint": (
+            "Gestiona las conexiones desde la vista de lectura. Añade las "
+            "conexiones requeridas antes de cambiar el tipo a Decision o "
+            "Incident."
+        ),
+        "editor_conflict": (
+            "Esta página cambió mientras editabas. Tu borrador se conserva. "
+            "Abre la versión actual, integra sus cambios en tu borrador y "
+            "confirma la revisión antes de guardar."
+        ),
+        "view_current": "Abrir versión actual",
+        "editor_merge_reviewed": "He revisado e integrado la versión actual",
+        "graph_all_connections": "Todas las conexiones",
+        "graph_typed": "Relaciones tipadas",
+        "graph_references": "Referencias",
+        "graph_focus": "Explorar desde",
+        "graph_whole_space": "Todo el espacio",
+        "graph_text_view": "Explorar conexiones como lista",
+        "connection_action_created": "Creada",
+        "connection_action_updated": "Modificada",
+        "connection_action_deleted": "Eliminada",
+        "connection_action_proposed": "Propuesta",
+        "connection_action_accepted": "Aceptada",
+        "connection_action_rejected": "Rechazada",
+    }
+)
+
+_EN.update(
+    {
+        "workspace_import_name": "New workspace name",
+        "workspace_archive": "Doction ZIP archive",
+        "workspace_import": "Import into a new workspace",
+        "workspace_imported": "Workspace imported",
+        "import_failed": "Import failed",
+    }
+)
+_ES.update(
+    {
+        "workspace_import_name": "Nombre del nuevo espacio",
+        "workspace_archive": "Archivo ZIP de Doction",
+        "workspace_import": "Importar en un espacio nuevo",
+        "workspace_imported": "Espacio importado",
+        "import_failed": "No se pudo importar",
+    }
+)
+
 _CATALOGS: dict[str, dict[str, str]] = {
     "en": _EN,
     "es": {**_EN, **_ES},

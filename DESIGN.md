@@ -326,9 +326,9 @@ cursor blinks twice and then holds.
   **title block**, then the page's actions on the right, closed by a line. Edit is the
   primary action; New subpage and History are visible beside it; Delete lives in the ⋯ menu
   and is confirmed, so the irreversible action is never the easiest one to hit.
-- The **title block** is a drawing's: ruled cells in the data face, each with an 11px
-  uppercase label — the page's slug, its last update to the minute, and its last editor.
-  Under 820px the cells stack.
+- The **title block** is compact, unruled metadata: the slug, last update and editor.
+  Labels use the interface face in sentence case; values retain the data face. Under
+  820px each label and value share a line, keeping the content close to the title.
 - The document's first block begins within 160px of the top of the title. Its own top
   margin is dropped, because the header already closes with a line.
 - The top bar shows the page title (on desktop) and its ⋯ menu (at every width) only after
@@ -469,3 +469,12 @@ These rules are checked, not trusted.
 - **Rebuild before measuring.** The stylesheet is linked with a content hash that only
   changes on build; without `make build-web` the measurement describes the previous
   stylesheet.
+
+
+## 15. Connected knowledge
+
+Connections are ruled rows below the document, with ordinary page links and natural-language
+relationship labels. Evidence is expandable; editing uses inline forms, not a new dashboard.
+Pending proposals expose accept/reject controls. The graph shares these relationships, with
+origin filters, directional arrows and a text alternative. The header uses 16px bottom padding
+and a 24px following gap; its metadata is unruled to keep the first reading screen compact.

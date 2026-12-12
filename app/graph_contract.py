@@ -1,9 +1,10 @@
 """Minimal graph requirements for newly typed knowledge; legacy pages stay editable."""
 
 from app import access, meta
+from app.relation_catalog import CATALOG
 
 REQUIRED = {"Decision": ("belongs_to", "Project"), "Incident": ("affects", "Service")}
-KINDS = {"affects", "belongs_to", "derived_from", "supersedes", "decided_by", "related_to"}
+KINDS = set(CATALOG)
 
 
 def page_type(content):
@@ -60,10 +61,10 @@ def attach(conn, workspace_id, source_id, slug, relations, user_id, now):
         ).fetchone()
         if target is None:
             raise ValueError(f"Target page not found: {relation['target']}")
-        conn.execute(
+        inserted = conn.execute(
             "INSERT INTO knowledge_relations "
             "(source_id, target_id, kind, evidence, actor, created_at) "
-            "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+            "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING RETURNING id",
             (
                 source_id,
                 target["id"],
@@ -72,7 +73,20 @@ def attach(conn, workspace_id, source_id, slug, relations, user_id, now):
                 access.actor.get() or f"user:{user_id}",
                 now,
             ),
-        )
+        ).fetchone()
+        if inserted:
+            from app import knowledge_graph
+
+            knowledge_graph.record(
+                conn,
+                workspace_id,
+                source_id,
+                target["id"],
+                inserted["id"],
+                "created",
+                relation,
+                user_id,
+            )
     validate(conn, source_id)
 
 

@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from fastapi import HTTPException
 
-from app import access, db, embeddings, graph_contract, meta
+from app import access, db, embeddings, graph_contract, knowledge_graph, meta
 
 TYPES = {
     "Project",
@@ -21,7 +21,7 @@ TYPES = {
     "Concept",
     "Research",
 }
-RELATIONS = {"affects", "belongs_to", "derived_from", "supersedes", "decided_by", "related_to"}
+RELATIONS = graph_contract.KINDS
 STATES = {"active", "archived", "superseded", "draft"}
 WRITE_TOOLS = {
     "create_page": "create",
@@ -32,6 +32,9 @@ WRITE_TOOLS = {
     "delete_page": "delete",
     "set_knowledge_metadata": "update",
     "relate_knowledge": "relate",
+    "propose_knowledge_relation": "relate",
+    "resolve_knowledge_relation_proposal": "relate",
+    "update_knowledge_relation": "relate",
     "remove_knowledge_relation": "relate",
     "add_entity_alias": "update",
     "retry_page_version": "update",
@@ -138,25 +141,11 @@ def bounded(value, default, maximum):
 
 
 def relations(workspace_id, page_id):
-    with db.connect() as conn:
-        rows = conn.execute(
-            "SELECT r.id, s.id AS source_id, s.slug AS source, r.kind, t.id AS target_id, "
-            "t.slug AS target, r.evidence, r.created_at, r.actor FROM knowledge_relations r "
-            "JOIN pages s ON s.id = r.source_id JOIN pages t ON t.id = r.target_id "
-            "WHERE s.workspace_id = %s AND (s.id = %s OR t.id = %s) "
-            "AND s.deleted_at IS NULL AND t.deleted_at IS NULL ORDER BY r.id",
-            (workspace_id, page_id, page_id),
-        ).fetchall()
-
-        if access.policy.get() is None:
-            return rows
-        ws = conn.execute("SELECT slug FROM workspaces WHERE id = %s", (workspace_id,)).fetchone()
-        return [
-            r
-            for r in rows
-            if access.allowed(ws["slug"], "read", r["source"])
-            and access.allowed(ws["slug"], "read", r["target"])
-        ]
+    return [
+        e
+        for e in knowledge_graph.snapshot(workspace_id)["edges"]
+        if e["origin"] == "typed" and page_id in (e["source_id"], e["target_id"])
+    ]
 
 
 def get_object(user_id, args):
@@ -269,39 +258,7 @@ def commit_current(user_id, ws, slug):
 
 
 def relate(user_id, args):
-    ws, source = page_for(user_id, args)
-    target = db.get_page(args.get("target", ""), int(ws.id))
-    if target is None:
-        raise ValueError("Target page not found")
-    kind = args.get("kind")
-    if kind not in RELATIONS:
-        raise ValueError("Unsupported relation kind")
-    evidence = args.get("evidence", "")
-    if not isinstance(evidence, str) or len(evidence) > 4000:
-        raise ValueError("Evidence must be text of at most 4000 characters")
-    with db.connect() as conn:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (int(ws.id),))
-        # Serialize relation changes with deletion of either endpoint.
-        rows = conn.execute(
-            "SELECT id FROM pages WHERE id = ANY(%s) AND deleted_at IS NULL ORDER BY id FOR UPDATE",
-            ([source.id, target.id],),
-        ).fetchall()
-        if len(rows) != len({source.id, target.id}):
-            raise ValueError("Page not found")
-        conn.execute(
-            "INSERT INTO knowledge_relations "
-            "(source_id, target_id, kind, evidence, actor, created_at) "
-            "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (source_id, target_id, kind) DO NOTHING",
-            (
-                source.id,
-                target.id,
-                kind,
-                evidence,
-                access.actor.get() or f"user:{user_id}",
-                db._now(),
-            ),
-        )
-    return {"relations": relations(int(ws.id), source.id)}
+    return knowledge_graph.change(user_id, args)
 
 
 def remove_relation(user_id, args):
@@ -309,18 +266,27 @@ def remove_relation(user_id, args):
     with db.connect() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (int(ws.id),))
         row = conn.execute(
-            "SELECT t.slug FROM knowledge_relations r JOIN pages t "
+            "SELECT t.slug, r.id, r.target_id, r.kind, r.evidence, r.revision, "
+            "r.provenance_json FROM knowledge_relations r JOIN pages t "
             "ON t.id = r.target_id WHERE r.id = %s AND r.source_id = %s",
             (int(args["relation_id"]), page.id),
         ).fetchone()
         if row is None:
             raise ValueError("Relation not found")
         access.require(ws.slug, "read", row["slug"])
+        if (
+            args.get("expected_revision") is not None
+            and args["expected_revision"] != row["revision"]
+        ):
+            raise db.RevisionConflict("Relation changed; reload before removing")
         conn.execute(
             "DELETE FROM knowledge_relations WHERE id = %s AND source_id = %s",
             (int(args["relation_id"]), page.id),
         )
         graph_contract.validate(conn, page.id)
+        knowledge_graph.record(
+            conn, ws.id, page.id, row["target_id"], row["id"], "deleted", row, user_id
+        )
     return {"removed": True}
 
 
@@ -351,7 +317,7 @@ def add_alias(user_id, args):
     return {"id": str(page.id), "alias": alias, "slug": page.slug}
 
 
-def eligible_slugs(workspace_id, args):
+def eligible_slugs(workspace_id, args, neighborhood=None):
     """Apply metadata and graph constraints before either retriever ranks or limits."""
     with db.connect() as conn:
         rows = conn.execute(
@@ -368,6 +334,8 @@ def eligible_slugs(workspace_id, args):
             entity_ids = (
                 {entity.id} | {r["source_id"] for r in related} | {r["target_id"] for r in related}
             )
+            if neighborhood is not None:
+                entity_ids = {p["id"] for p in neighborhood["nodes"]}
     at = args.get("as_of")
     if at:
         at = instant(at)
@@ -405,11 +373,23 @@ def query_context(user_id, args):
         raise ValueError("workspaces must be an array of at most 20 slugs")
     candidates = []
     modes = {}
+    neighborhoods = {}
+    bounded(args.get("depth"), 1, 3)
     filters = {"status": "active", **args}
     for slug in dict.fromkeys(workspaces):
         ws = workspace_for(user_id, {"workspace": slug})
         access.require(ws.slug, "read")
-        allowed = eligible_slugs(int(ws.id), filters)
+        if args.get("entity") and db.get_page(args["entity"], int(ws.id)):
+            neighborhoods[ws.slug] = knowledge_graph.subgraph(
+                user_id,
+                {
+                    "workspace": ws.slug,
+                    "slug": args["entity"],
+                    "depth": args.get("depth", 1),
+                    "kinds": list(RELATIONS),
+                },
+            )
+        allowed = eligible_slugs(int(ws.id), filters, neighborhoods.get(ws.slug))
         result = embeddings.rag_context(int(ws.id), query, budget=budget, allowed_slugs=allowed)
         modes[ws.slug] = result["mode"]
         for rank, chunk in enumerate(result["chunks"], 1):
@@ -429,7 +409,30 @@ def query_context(user_id, args):
             )
     candidates.sort(key=lambda c: (c["rank"], c["workspace"], c["slug"]))
     chunks, truncated = embeddings._pack_context(candidates, budget, limit)
-    return {"query": query, "modes": modes, "chunks": chunks, "truncated": truncated}
+    result = {
+        "query": query,
+        "modes": modes,
+        "chunks": chunks,
+        "truncated": truncated,
+        "graph": neighborhoods,
+    }
+    for chunk in chunks:
+        neighborhood = neighborhoods.get(chunk["workspace"], {})
+        node = next((n for n in neighborhood.get("nodes", []) if n["slug"] == chunk["slug"]), None)
+        if node:
+            chunk["path"] = node["path"]
+            chunk["steps"] = node["steps"]
+    if args.get("response_budget") is not None:
+        total = bounded(args["response_budget"], 24000, 200000)
+        while len(json.dumps(result, ensure_ascii=False)) > total:
+            result["truncated"] = True
+            if chunks:
+                chunks.pop()
+            elif neighborhoods:
+                neighborhoods.pop(next(reversed(neighborhoods)))
+            else:
+                raise ValueError("response_budget is too small for response metadata")
+    return result
 
 
 def retry_version(user_id, args):
@@ -459,6 +462,15 @@ def knowledge_history(user_id, args):
 
 
 HANDLERS = {
+    "get_knowledge_subgraph": knowledge_graph.subgraph,
+    "get_relation_catalogue": lambda _user_id, _args: {"relations": knowledge_graph.catalogue()},
+    "propose_knowledge_relation": lambda user_id, args: knowledge_graph.change(
+        user_id, args, proposal=True
+    ),
+    "list_knowledge_relation_proposals": knowledge_graph.proposals,
+    "resolve_knowledge_relation_proposal": knowledge_graph.resolve,
+    "update_knowledge_relation": knowledge_graph.edit,
+    "get_knowledge_relation_history": knowledge_graph.history,
     "get_knowledge_history": knowledge_history,
     "get_knowledge_object": get_object,
     "read_page_sections": read_sections,

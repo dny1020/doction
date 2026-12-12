@@ -189,14 +189,15 @@ Statuses are `active`, `draft`, `superseded` and `archived`. Additional supporte
 `reviewed_at`. Date properties accept ISO dates or timestamps. Unknown frontmatter fields
 are retained when metadata is edited.
 
-Typed edges support `affects`, `belongs_to`, `derived_from`, `supersedes`, `decided_by` and
-`related_to`. They are stored in PostgreSQL and returned in the object's JSON; they do not
+Typed edges support `affects`, `belongs_to`, `derived_from`, `supersedes`, `decided_by`,
+`related_to`, `depends_on`, `applies_to` and `implements`. They are stored in PostgreSQL and returned in the object's JSON; they do not
 rewrite Markdown or replace wikilinks. Database backups must include these tables. A Markdown-only
 export cannot reconstruct typed edges. Aliases resolve within a workspace and do not merge entities.
 
 `query_knowledge_context` defaults to active objects, including legacy pages without a status.
 Metadata and direct typed-neighbor constraints apply before retrieval ranking and limits. `entity`
-selects an entity plus its direct typed neighbors, in either direction. `as_of` filters the stored
+selects an entity plus its typed neighbors in either direction (one hop by default;
+`depth` allows up to three). `as_of` filters the stored
 validity interval; it does not reconstruct historical Markdown. Candidates from each workspace are
 combined by local rank with deterministic workspace/slug tie breaking, then deduplicated and packed
 into the global character budget. This combines existing lexical/vector retrieval with graph filters;
@@ -371,3 +372,70 @@ Preferences. `list_reminders` includes live `notification` delivery state. Recur
 infrastructure actions are not implemented. Existing webhooks receive `reminder.created` and
 `reminder.updated` change events independently of scheduled notifications.
 See [notification setup](configuration.md#reminder-notifications-ntfy) for destination and timing.
+
+
+## Connected knowledge
+
+Coding agents author documents and their connections; humans can inspect and edit them in the
+reading view; read-only consumers such as a Dot retrieve the same evidence with a restricted
+PAT. Every typed edge stays inside one workspace. Searching several workspaces does not create
+cross-workspace edges or grant access to a neighbour.
+
+| Tool | Input and result |
+| --- | --- |
+| `get_relation_catalogue` | Optional `workspace`; supported directed kinds with EN/ES labels |
+| `get_knowledge_subgraph` | `slug`, optional `workspace`, `depth` (default 1, maximum 3), `limit` (maximum 100), `kinds`; nodes with identity, revision, distance, path and steps, edges with origin/evidence/provenance, catalogue and truncation |
+| `propose_knowledge_relation` | `slug`, `target`, `kind`, required `evidence`, optional `workspace`, `provenance`; an idempotent proposal |
+| `list_knowledge_relation_proposals` | Optional `workspace`, `slug`, `status` (`pending` by default, or `accepted`, `rejected`, `all`), `offset`, `limit`; proposals and `next_offset` |
+| `resolve_knowledge_relation_proposal` | `proposal_id`, `status` (`accepted` or `rejected`), optional `workspace`; atomically accepts or rejects a proposal |
+| `update_knowledge_relation` | `slug`, `relation_id`, `target`, `kind`, `expected_revision` (the **relation** revision), optional `workspace`, `evidence`, `provenance`; corrected outgoing relation |
+| `get_knowledge_relation_history` | `slug`, optional `workspace`, `offset`, `limit`; relationship-change history and `next_offset` |
+
+The vocabulary also includes `depends_on`, `applies_to`, and `implements`. These are explicit
+claims, not automatic consequences of mentioning another page or having similar embeddings.
+`relate_knowledge` and `update_knowledge_relation` accept structured `provenance`: `page`
+(defaults to the source page), `revision` (defaults to that page's current recorded revision),
+optional `section` and external code/source `reference`. Omit provenance to preserve the legacy
+contract without inventing evidence. New evidence can identify a repository, commit and file.
+Its page and recorded revision must exist in the same workspace. Old relations retain their
+available metadata. `supersedes` displays a successor warning without silently archiving a page.
+
+`query_knowledge_context` additionally accepts `depth` (default 1, maximum 3). With `entity`, it
+follows typed edges in both directions, retrieves relevant passages from the neighbourhood and
+returns a graph with the paths explaining those passages. Without `entity`, existing retrieval
+is unchanged. Its optional `response_budget` limits serialized JSON characters, including graph
+metadata; `budget` keeps its existing passage-character meaning. Too-small total budgets return
+an argument error. `truncated` explicitly reports omitted content. These are retrieval paths,
+not newly inferred facts. The server remains independent of an LLM provider.
+
+### Enriching existing documentation
+
+Run this workflow when the maintainer requests an enrichment pass; do not run a perpetual
+background inference job:
+
+1. Choose one workspace and inventory pages, aliases, existing edges and proposals. Start with
+   ten pages in slug order; subsequent batches continue in that order. Keep scopes separate.
+2. Read the pages and their graph neighbourhoods. Follow section pagination. Distinguish an
+   entity from an alias, a page hierarchy and a mere reference before proposing new edges.
+3. Create explicitly supported connections with `relate_knowledge`, a short quotation or precise
+   evidence explanation, and the source page/revision in `provenance`. Link to code with a
+   repository and revision when available. Do not invent code references.
+4. Put plausible but unverified connections through `propose_knowledge_relation`. A rejected
+   proposal remains rejected on retry. Similarity alone is not evidence of a dependency.
+5. Re-read a source if it changed during the pass. Use `expected_revision` for document updates
+   and for corrections to existing relations. Do not overwrite human drafts or rewrite pages
+   merely to make the graph denser. Creation retries do not replace existing edge evidence.
+6. Report pages examined, edges created, proposals, missing evidence and conflicts, with links
+   to the documents. Evaluate the first batch before extending the review to the rest.
+
+Relationship mutations require `relate`; proposals, corrections and their acceptance never
+bypass this permission. A Dot's read-only PAT cannot make any of these changes. MCP annotations
+mark read-only and mutating tools, while enforcement remains on the server.
+
+### Evaluate graph-assisted context
+
+`uv run python -m evals.graph_context` creates and drops an isolated PostgreSQL database
+using the same test-server configuration as the retrieval harness. It compares one- and
+two-hop evidence coverage for project decisions, service procedures and decision ancestry.
+The fixture is synthetic and uses lexical retrieval; it is not a measurement of your wiki
+or an LLM-quality claim. It stays outside the pytest build gate.

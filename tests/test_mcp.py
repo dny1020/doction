@@ -65,6 +65,13 @@ def test_tools_list(client):
     r = _rpc(client, "tools/list")
     tools = {t["name"] for t in r.json()["result"]["tools"]}
     assert tools == {
+        "get_knowledge_subgraph",
+        "get_relation_catalogue",
+        "propose_knowledge_relation",
+        "list_knowledge_relation_proposals",
+        "resolve_knowledge_relation_proposal",
+        "update_knowledge_relation",
+        "get_knowledge_relation_history",
         "get_reminder_history",
         "create_reminder",
         "list_reminders",

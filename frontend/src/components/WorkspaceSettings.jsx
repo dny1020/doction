@@ -14,6 +14,8 @@ export default function WorkspaceSettings() {
   const toast = useToast()
   const [newName, setNewName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [importName, setImportName] = useState('')
+  const [archive, setArchive] = useState(null)
 
   const workspaces = user.workspaces || []
   const ownedCount = workspaces.filter((w) => w.role === 'owner').length
@@ -50,6 +52,58 @@ export default function WorkspaceSettings() {
         ))}
       </ul>
 
+      <form
+        className="connection-form"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          setBusy(true)
+          try {
+            const body = new FormData()
+            body.append('file', archive)
+            body.append('name', importName)
+            const response = await fetch('/api/workspaces/import', {
+              method: 'POST',
+              credentials: 'same-origin',
+              body,
+            })
+            const result = await response.json()
+            if (!response.ok) throw new Error(result.detail || t('import_failed'))
+            await refresh()
+            setImportName('')
+            setArchive(null)
+            e.target.reset()
+            toast(t('workspace_imported'))
+          } catch (err) {
+            toast(err.message, 'error')
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <label>
+          {t('workspace_import_name')}
+          <input
+            className="field"
+            value={importName}
+            required
+            maxLength={60}
+            onChange={(e) => setImportName(e.target.value)}
+          />
+        </label>
+        <label>
+          {t('workspace_archive')}
+          <input
+            className="field"
+            type="file"
+            accept=".zip"
+            required
+            onChange={(e) => setArchive(e.target.files[0] || null)}
+          />
+        </label>
+        <button className="btn" type="submit" disabled={busy || !archive}>
+          {t('workspace_import')}
+        </button>
+      </form>
       <form className="add-form" onSubmit={onCreate}>
         <input
           className="field"

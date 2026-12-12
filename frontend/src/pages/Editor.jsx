@@ -16,12 +16,13 @@ import { enhanceProse } from '../prose.js'
 import { pagePath, wsPath } from '../routes.js'
 import { clearDraft, readDraft, writeDraft } from '../drafts.js'
 import { useDocumentTitle } from '../useDocumentTitle.js'
+import { DOCUMENT_TYPES, documentType, withDocumentType } from '../documentType.js'
 import { completarWikilink, consultaWikilink, sugerencias } from '../wikilinkSuggest.js'
 
 // Split editor: markdown source left, live preview right. `mode` is "new" or "edit".
 export default function Editor({ mode }) {
   const isEdit = mode === 'edit'
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { slug } = useParams()
   const [searchParams] = useSearchParams()
   const parentSlug = searchParams.get('parent') || ''
@@ -42,6 +43,24 @@ export default function Editor({ mode }) {
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState(null)
+  const [revision, setRevision] = useState(null)
+  const [conflict, setConflict] = useState(false)
+  const [relations, setRelations] = useState([])
+  const [catalogue, setCatalogue] = useState([])
+  useEffect(() => {
+    let active = true
+    api
+      .post('/api/knowledge/get_relation_catalogue', { workspace: ws })
+      .then((d) => {
+        if (active) setCatalogue(d.relations)
+      })
+      .catch((e) => {
+        if (active) setError(e.message)
+      })
+    return () => {
+      active = false
+    }
+  }, [ws])
   // A save that failed on a dead network is not one the server rejected: the first is
   // retried when it returns, the second has to be read.
   const [offline, setOffline] = useState(false)
@@ -58,13 +77,18 @@ export default function Editor({ mode }) {
   const initialRef = useRef({ title: '', content: '' })
   const currentRef = useRef({ title: '', content: '' })
   currentRef.current = { title, content }
+  const relationsRef = useRef(relations)
+  relationsRef.current = relations
+  const isEditRef = useRef(isEdit)
+  isEditRef.current = isEdit
   const savedRef = useRef(false) // true after a save, so navigation stops being blocked
 
   function isDirty() {
     if (savedRef.current) return false
     return (
       currentRef.current.title !== initialRef.current.title ||
-      currentRef.current.content !== initialRef.current.content
+      currentRef.current.content !== initialRef.current.content ||
+      (!isEditRef.current && relationsRef.current.length > 0)
     )
   }
 
@@ -74,6 +98,7 @@ export default function Editor({ mode }) {
     api
       .get('/api/pages/' + slug)
       .then((page) => {
+        setRevision(page.revision)
         setTitle(page.title)
         setContent(page.content)
         setPreview(page.content)
@@ -94,7 +119,7 @@ export default function Editor({ mode }) {
   useEffect(() => {
     if (isEdit) return
     const saved = readDraft(ws, null)
-    if (saved && (saved.title || saved.content)) setDraft(saved)
+    if (saved && (saved.title || saved.content || saved.relations?.length)) setDraft(saved)
   }, [isEdit, ws])
 
   // A broken wikilink prefills the title (never over a draft) and moves the unsaved
@@ -111,10 +136,18 @@ export default function Editor({ mode }) {
   // Write the draft on a debounce, not on every keystroke.
   useEffect(() => {
     if (!loaded || savedRef.current || draft) return
-    if (title === initialRef.current.title && content === initialRef.current.content) return
-    const timer = setTimeout(() => writeDraft(ws, slug, { title, content }), 600)
+    if (
+      title === initialRef.current.title &&
+      content === initialRef.current.content &&
+      !relations.length
+    )
+      return
+    const timer = setTimeout(
+      () => writeDraft(ws, slug, { title, content, relations, revision }),
+      600,
+    )
     return () => clearTimeout(timer)
-  }, [ws, slug, title, content, loaded, draft])
+  }, [ws, slug, title, content, relations, revision, loaded, draft])
 
   // The preview is debounced too: without it, typing in a long document re-renders all
   // of the markdown on every keypress and it shows.
@@ -184,9 +217,9 @@ export default function Editor({ mode }) {
     try {
       let targetSlug = slug
       if (isEdit) {
-        await api.put('/api/pages/' + slug, { title, content })
+        await api.put('/api/pages/' + slug, { title, content, expected_revision: revision })
       } else {
-        const body = { title, content }
+        const body = { title, content, relations }
         if (parentSlug) body.parent_slug = parentSlug
         const created = await api.post('/api/pages', body)
         targetSlug = created.slug
@@ -198,6 +231,7 @@ export default function Editor({ mode }) {
       navigate(pagePath(ws, targetSlug))
     } catch (e) {
       // The draft stays: this is exactly when it is needed.
+      setConflict(e.status === 409)
       setOffline(Boolean(e.offline))
       setError(e.status === 401 ? t('session_expired') : e.offline ? t('offline_desc') : e.message)
       setBusy(false)
@@ -207,6 +241,8 @@ export default function Editor({ mode }) {
   function restoreDraft() {
     setTitle(draft.title)
     setContent(draft.content)
+    setRelations(draft.relations || [])
+    if (isEdit && draft.revision) setRevision(draft.revision)
     setDraft(null)
   }
 
@@ -396,6 +432,143 @@ export default function Editor({ mode }) {
           </button>
         </div>
       </div>
+      <details className="editor-knowledge">
+        <summary>{t('document_properties')}</summary>
+        <label>
+          {t('document_type')}
+          <select
+            className="field"
+            value={documentType(content)}
+            onChange={(e) => setContent(withDocumentType(content, e.target.value))}
+          >
+            <option value="">{t('document_untyped')}</option>
+            {documentType(content) && !DOCUMENT_TYPES.includes(documentType(content)) && (
+              <option>{documentType(content)}</option>
+            )}
+            {DOCUMENT_TYPES.map((type) => (
+              <option key={type}>{type}</option>
+            ))}
+          </select>
+        </label>
+        {!isEdit && (
+          <>
+            <p className="muted">{t('initial_connections_hint')}</p>
+            {relations.map((r, index) => (
+              <div className="initial-connection" key={index}>
+                <label>
+                  {t('connection_kind')}
+                  <select
+                    className="field"
+                    value={r.kind}
+                    onChange={(e) =>
+                      setRelations(
+                        relations.map((x, i) => (i === index ? { ...x, kind: e.target.value } : x)),
+                      )
+                    }
+                  >
+                    {catalogue.map((c) => (
+                      <option value={c.kind} key={c.kind}>
+                        {c.labels[lang]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t('connection_target')}
+                  <input
+                    className="field"
+                    list="initial-targets"
+                    required
+                    value={r.target}
+                    onChange={(e) =>
+                      setRelations(
+                        relations.map((x, i) =>
+                          i === index ? { ...x, target: e.target.value } : x,
+                        ),
+                      )
+                    }
+                  />
+                </label>
+                <label>
+                  {t('connection_evidence')}
+                  <input
+                    className="field"
+                    required
+                    maxLength={4000}
+                    value={r.evidence}
+                    onChange={(e) =>
+                      setRelations(
+                        relations.map((x, i) =>
+                          i === index ? { ...x, evidence: e.target.value } : x,
+                        ),
+                      )
+                    }
+                  />
+                </label>
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => setRelations(relations.filter((_, i) => i !== index))}
+                >
+                  {t('delete')}
+                </button>
+              </div>
+            ))}
+            <datalist id="initial-targets">
+              {pages.map((p) => (
+                <option key={p.slug} value={p.slug}>
+                  {p.title}
+                </option>
+              ))}
+            </datalist>
+            <button
+              className="btn"
+              type="button"
+              onClick={() =>
+                setRelations([
+                  ...relations,
+                  {
+                    kind:
+                      documentType(content) === 'Decision'
+                        ? 'belongs_to'
+                        : documentType(content) === 'Incident'
+                          ? 'affects'
+                          : 'related_to',
+                    target: '',
+                    evidence: '',
+                  },
+                ])
+              }
+            >
+              {t('connection_add')}
+            </button>
+          </>
+        )}
+        {isEdit && <p className="muted">{t('edit_connections_hint')}</p>}
+      </details>
+      {conflict && (
+        <div className="editor-notice" role="alert">
+          <p>{t('editor_conflict')}</p>
+          <Link className="btn" to={pagePath(ws, slug)} target="_blank" rel="noopener noreferrer">
+            {t('view_current')}
+          </Link>
+          <button
+            className="btn"
+            type="button"
+            onClick={async () => {
+              try {
+                const current = await api.get('/api/pages/' + slug)
+                setRevision(current.revision)
+                setConflict(false)
+              } catch (e) {
+                setError(e.message)
+              }
+            }}
+          >
+            {t('editor_merge_reviewed')}
+          </button>
+        </div>
+      )}
       {draft && (
         <div className="editor-notice">
           <span>{t('draft_found')}</span>

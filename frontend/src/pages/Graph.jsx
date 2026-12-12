@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router'
+import { Link, useNavigate, useOutletContext } from 'react-router'
 import {
   LABEL_AT,
   LABEL_BASELINE,
@@ -8,6 +8,7 @@ import {
   labelOf,
   radius,
 } from '../graphLayout.js'
+import { filterGraph } from '../graphFilters.js'
 import { api, isAbort } from '../api.js'
 import { useI18n } from '../i18n.jsx'
 import { pagePath } from '../routes.js'
@@ -28,9 +29,12 @@ function reducedMotion() {
 
 export default function Graph() {
   const { ws } = useOutletContext()
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const navigate = useNavigate()
-  const [data, setData] = useState(null)
+  const [rawData, setData] = useState(null)
+  const [edgeFilter, setEdgeFilter] = useState('all')
+  const [focus, setFocus] = useState('')
+  const data = useMemo(() => filterGraph(rawData, edgeFilter, focus), [rawData, edgeFilter, focus])
   const [error, setError] = useState(false)
   // The counter is never read: it exists so the simulation can request a repaint without
   // putting positions into state.
@@ -68,6 +72,8 @@ export default function Graph() {
   useEffect(() => {
     const controller = new AbortController()
     setData(null)
+    setFocus('')
+    setEdgeFilter('all')
     setError(false)
     api
       .get('/api/graph', controller.signal)
@@ -222,6 +228,32 @@ export default function Graph() {
       <header className="graph-header">
         <h1 className="settings-h1">{t('graph')}</h1>
         <p className="card-desc">{t('graph_desc')}</p>
+        <div className="graph-controls">
+          <label>
+            {t('connection_kind')}
+            <select
+              className="field"
+              aria-label={t('connection_kind')}
+              value={edgeFilter}
+              onChange={(e) => setEdgeFilter(e.target.value)}
+            >
+              <option value="all">{t('graph_all_connections')}</option>
+              <option value="typed">{t('graph_typed')}</option>
+              <option value="wikilink">{t('graph_references')}</option>
+            </select>
+          </label>
+          <label>
+            {t('graph_focus')}
+            <select className="field" value={focus} onChange={(e) => setFocus(e.target.value)}>
+              <option value="">{t('graph_whole_space')}</option>
+              {rawData?.nodes.map((n) => (
+                <option key={n.slug} value={n.slug}>
+                  {n.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <dl className="graph-facts">
           <Fact value={counts.nodes} label={t('graph_nodes')} />
           <Fact value={counts.edges} label={t('graph_edges')} />
@@ -246,20 +278,48 @@ export default function Graph() {
         onPointerLeave={onPointerUp}
         onWheel={onWheel}
       >
+        <defs>
+          <marker
+            id="relation-arrow"
+            viewBox="0 0 10 10"
+            refX="16"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 0 L 10 5 L 0 10 z" className="graph-arrow" />
+          </marker>
+        </defs>
         <g transform={worldTransform} className="graph-world">
           {links.map((l, i) => (
             <line
               key={i}
-              className={l.broken ? 'graph-edge graph-edge--broken' : 'graph-edge'}
+              className={
+                l.broken
+                  ? 'graph-edge graph-edge--broken'
+                  : l.origin === 'typed'
+                    ? 'graph-edge graph-edge--typed'
+                    : 'graph-edge'
+              }
+              markerEnd={l.origin === 'typed' ? 'url(#relation-arrow)' : undefined}
               x1={l.source.x}
               y1={l.source.y}
               x2={l.target.x}
               y2={l.target.y}
-            />
+            >
+              <title>{l.kind || t('graph_references')}</title>
+            </line>
           ))}
           {nodes.map((n) => (
             <g
               key={n.slug}
+              role={n.broken ? undefined : 'link'}
+              tabIndex={n.broken ? undefined : 0}
+              aria-label={n.title}
+              onKeyDown={(e) => {
+                if (!n.broken && e.key === 'Enter') navigate(pagePath(ws, n.slug))
+              }}
               className={
                 'graph-node' +
                 (n.broken ? ' graph-node--broken' : '') +
@@ -286,6 +346,39 @@ export default function Graph() {
           ))}
         </g>
       </svg>
+      <details className="graph-text">
+        <summary>{t('graph_text_view')}</summary>
+        <ul className="connection-list">
+          {data.edges.map((e, i) => (
+            <li key={i}>
+              <Link to={pagePath(ws, e.source)}>
+                {rawData.nodes.find((n) => n.slug === e.source)?.title || e.source}
+              </Link>
+              <span className="connection-label">
+                {data.catalogue?.find((c) => c.kind === e.kind)?.labels[lang] ||
+                  t('graph_references')}
+              </span>
+              {e.broken ? (
+                <span>
+                  {e.target} ({t('graph_broken')})
+                </span>
+              ) : (
+                <Link to={pagePath(ws, e.target)}>
+                  {rawData.nodes.find((n) => n.slug === e.target)?.title || e.target}
+                </Link>
+              )}
+              {e.evidence && <p>{e.evidence}</p>}
+            </li>
+          ))}
+        </ul>
+        {data.nodes
+          .filter((n) => !data.edges.some((e) => e.source === n.slug || e.target === n.slug))
+          .map((n) => (
+            <p key={n.slug}>
+              <Link to={pagePath(ws, n.slug)}>{n.title}</Link>
+            </p>
+          ))}
+      </details>
     </div>
   )
 }

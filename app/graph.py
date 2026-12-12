@@ -129,63 +129,45 @@ def workspace_graph(workspace_id: int, *, limit: int = GRAPH_NODE_LIMIT) -> dict
     A target that does not exist comes back as a broken edge carrying its slug rather
     than being dropped: it is the only sign someone expected that page to be there.
     """
-    pages = db.workspace_pages(workspace_id)
-    links = db.workspace_links(workspace_id)
-    slug_index = {p.slug: i for i, p in enumerate(pages)}
-    id_index = {p.id: i for i, p in enumerate(pages)}
-    n = len(pages)
+    from app import knowledge_graph
 
-    adj = np.zeros((n, n), dtype=np.float32)
-    broken: list[tuple[int, str]] = []
-    for edge in links:
-        src = id_index.get(edge.src_page_id)
-        if src is None:
-            continue
-        dst = slug_index.get(edge.dst_slug)
-        if dst is None:
-            broken.append((src, edge.dst_slug))
-        elif src != dst:
-            adj[src, dst] = 1.0
-
-    keep = range(n)
-    truncated = False
-    if n > limit:
-        scores = pagerank(adj) if adj.any() else np.zeros(n)
-        keep = sorted(np.argsort(-scores)[:limit])
-        truncated = True
-    kept = {int(i) for i in keep}
-
-    in_deg = adj.sum(axis=0)
-    out_deg = adj.sum(axis=1)
-    nodes = [
-        {
-            "slug": pages[i].slug,
-            "title": pages[i].title,
-            "incoming": int(in_deg[i]),
-            "outgoing": int(out_deg[i]),
-            # Explicit bool(): numpy returns np.bool_, which FastAPI will not serialize.
-            "orphan": bool(in_deg[i] == 0 and out_deg[i] == 0),
-        }
-        for i in sorted(kept)
-    ]
-
-    edges = [
-        {"source": pages[src].slug, "target": pages[dst].slug, "broken": False}
-        for src in sorted(kept)
-        for dst in np.nonzero(adj[src])[0]
-        if int(dst) in kept
-    ]
-    edges += [
-        {"source": pages[src].slug, "target": target, "broken": True}
-        for src, target in broken
-        if src in kept
-    ]
-
+    data = knowledge_graph.snapshot(workspace_id)
+    pages = data["nodes"]
+    index = {p["slug"]: i for i, p in enumerate(pages)}
+    adj = np.zeros((len(pages), len(pages)), dtype=np.float32)
+    for edge in data["edges"]:
+        if not edge["broken"] and edge["source"] != edge["target"]:
+            adj[index[edge["source"]], index[edge["target"]]] = 1
+    keep = range(len(pages))
+    if len(pages) > limit:
+        keep = sorted(np.argsort(-pagerank(adj))[:limit])
+    kept = {pages[i]["slug"] for i in keep}
     return {
-        "nodes": nodes,
-        "edges": edges,
-        "pages": n,
-        "truncated": truncated,
+        "nodes": [
+            {
+                **pages[i],
+                "incoming": int(adj[:, i].sum()),
+                "outgoing": int(adj[i].sum()),
+                "orphan": not bool(adj[i].any() or adj[:, i].any()),
+            }
+            for i in keep
+        ],
+        "edges": [
+            {
+                k: v
+                for k, v in e.items()
+                if k in {"source", "target", "broken"}
+                or (
+                    e["origin"] == "typed"
+                    and k in {"id", "origin", "kind", "evidence", "provenance"}
+                )
+            }
+            for e in data["edges"]
+            if e["source"] in kept and (e["broken"] or e["target"] in kept)
+        ],
+        "pages": len(pages),
+        "truncated": len(pages) > limit,
+        "catalogue": data["catalogue"],
     }
 
 

@@ -1,18 +1,16 @@
 import asyncio
 import dataclasses
 import hashlib
-import io
 import logging
 import os
 import re
 import secrets
-import zipfile
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import jwt
-from fastapi import APIRouter, FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import (
@@ -34,6 +32,7 @@ from app import (
     embeddings,
     git_repo,
     graph,
+    graph_archive,
     graph_contract,
     i18n,
     importer,
@@ -407,23 +406,44 @@ def api_remove_member(request: Request, slug: str, member_id: int):
     "/workspaces/{slug}/export",
     tags=["workspaces"],
     response_class=Response,
-    responses={200: {"content": {"application/zip": {}}, "description": "A zip of markdown files"}},
+    responses={
+        200: {
+            "content": {"application/zip": {}},
+            "description": "Markdown and a versioned graph manifest",
+        }
+    },
 )
 def api_export_workspace(request: Request, slug: str) -> Response:
-    """Downloads the workspace as a zip of markdown files, one .md per page."""
+    """Download Markdown, identities, relationships and their evidence as a ZIP."""
     uid = _api_user(request)
     ws = db.get_workspace_by_slug(uid, slug)
     if ws is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        for page in db.pages_for_export(int(ws.id)):
-            zf.writestr(f"{slug}/{page.slug}.md", page.content)
+    try:
+        archive = graph_archive.export_workspace(int(ws.id))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(
-        content=buf.getvalue(),
+        content=archive,
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{slug}.zip"'},
     )
+
+
+@api_router.post(
+    "/workspaces/import", status_code=201, tags=["workspaces"], response_model=out.WorkspaceImported
+)
+async def api_import_workspace(
+    request: Request, file: UploadFile = File(...), name: str = Form("Imported workspace")
+):
+    uid = _api_user(request)
+    raw = await file.read(graph_archive.MAX_BYTES + 1)
+    try:
+        return await asyncio.to_thread(graph_archive.import_workspace, uid, name, raw)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @api_router.get("/pages", tags=["pages"], response_model=list[out.PageNode])
@@ -686,7 +706,9 @@ def api_insights(request: Request):
     return suggest.workspace_insights(wid)
 
 
-@api_router.get("/graph", tags=["intelligence"], response_model=out.Graph)
+@api_router.get(
+    "/graph", tags=["intelligence"], response_model=out.Graph, response_model_exclude_unset=True
+)
 def api_graph(request: Request):
     """Nodes and edges of the wikilink graph, ready to draw. `/insights` summarises instead."""
     uid = _api_user(request)
@@ -893,6 +915,8 @@ def api_page_view(request: Request, slug: str):
     children = db.list_child_pages(wid, int(page.id or 0))
     related = db.related_pages(wid, slug) or []
     return {
+        "revision": page.revision,
+        "graph_context": graph_contract.read_context(wid, page),
         "slug": page.slug,
         "title": page.title,
         "content": page.content,
