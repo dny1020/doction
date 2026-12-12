@@ -123,6 +123,10 @@ describe('labels are bounded', () => {
     expect(labelOf('Kamailio')).toBe('Kamailio')
   })
 
+  it('labels a "Parent / Child" title with the child', () => {
+    expect(labelOf('RPI-Arquitectura / Almacenamiento')).toBe('Almacenamiento')
+  })
+
   it('survives a page with no title', () => {
     expect(labelOf(undefined)).toBe('')
     expect(halfLabel({ title: undefined })).toBe(0)

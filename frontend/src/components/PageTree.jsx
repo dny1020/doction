@@ -24,14 +24,21 @@ function buildTree(pages) {
 
 // Visible rows in screen order: what is inside a collapsed branch does not exist for the
 // keyboard any more than it does for the mouse.
-function flatten(nodes, collapsed, level, out) {
+function flatten(nodes, collapsed, level, out, padre = null) {
   for (const node of nodes) {
-    out.push({ node, level })
+    out.push({ node, level, etiqueta: etiquetaBajo(node, padre) })
     if (node.children.length > 0 && !collapsed.has(node.slug)) {
-      flatten(node.children, collapsed, level + 1, out)
+      flatten(node.children, collapsed, level + 1, out, node)
     }
   }
   return out
+}
+
+// Titles written as "Parent / Child" show only "Child" under their parent: the indent
+// already says the rest, and the sidebar is too narrow for both.
+function etiquetaBajo(node, padre) {
+  const prefijo = padre ? padre.title + ' / ' : null
+  return prefijo && node.title.startsWith(prefijo) ? node.title.slice(prefijo.length) : node.title
 }
 
 // A page's ancestors, so opening it can reveal it.
@@ -137,7 +144,7 @@ export default function PageTree({ ws, pages, activeSlug, onReload }) {
   return (
     <ul role="tree" aria-label={t('pages')} onKeyDown={onKeyDown}>
       {rows.map((row, index) => {
-        const { node, level } = row
+        const { node, level, etiqueta } = row
         const hasChildren = node.children.length > 0
         const open = hasChildren && !collapsed.has(node.slug)
         const focused = index === focusIndex
@@ -169,9 +176,10 @@ export default function PageTree({ ws, pages, activeSlug, onReload }) {
               aria-expanded={hasChildren ? open : undefined}
               tabIndex={focused ? 0 : -1}
               className={node.slug === activeSlug ? 'active' : undefined}
+              title={node.title}
               onFocus={() => setFocusSlug(node.slug)}
             >
-              {node.title}
+              {etiqueta}
             </Link>
             <PageActions page={node} pages={pages} onDone={onReload} tabIndex={focused ? 0 : -1} />
           </li>

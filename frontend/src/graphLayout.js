@@ -13,8 +13,10 @@ const LABEL_PX = 6.6 // mean advance of the UI face at --text-sm (12px)
 export const LABEL_BASELINE = 13 // from the node's centre down to the label's baseline
 const LABEL_MAX = 24 // characters; a title longer than this is elided
 
+// "Parent / Child" titles share their prefix, which is exactly what elision would keep and
+// what tells the nodes apart least: the label is the last segment.
 export function labelOf(title) {
-  const text = title || ''
+  const text = (title || '').split(' / ').pop()
   return text.length > LABEL_MAX ? text.slice(0, LABEL_MAX - 1) + '…' : text
 }
 
