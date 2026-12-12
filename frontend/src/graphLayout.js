@@ -48,7 +48,7 @@ export function fitView(nodes, w, h, pad = 24) {
     y1 = Math.max(y1, n.y + LABEL_BASELINE + 4)
   }
   const k = Math.min(
-    1.5,
+    2.5,
     Math.max(0.25, Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0))),
   )
   return { x: -(x0 + x1) / 2, y: -(y0 + y1) / 2, k }

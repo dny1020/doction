@@ -341,7 +341,7 @@ TYPE_CLUES = {
         "despliegue",
     ),
 }
-TYPE_MIN_SCORE = 3
+TYPE_MIN_SCORE = 5
 
 
 def suggest_type(workspace_id: int, slug: str) -> dict | None:
@@ -383,15 +383,16 @@ STALE_DAYS = 30
 # A page linked with more than this many others is an index or a report: saving it says
 # nothing about each page it cites, so it never counts as the neighbour that moved on.
 STALE_HUB_DEGREE = 8
+STALE_MIN_NEIGHBOURS = 2  # one newer neighbour is a coincidence; two are a pattern
 
 
 def stale_pages(workspace_id: int, *, k: int = 10) -> list[dict]:
     """Pages left behind by the ones they are linked with.
 
     A page is a candidate for review when a page that links to it, or that it links to,
-    was saved at least STALE_DAYS after it. The page may be right, but the neighbour moved
-    on without it. Hubs (see STALE_HUB_DEGREE) do not count as neighbours. Most behind
-    first.
+    was saved at least STALE_DAYS after it, and at least STALE_MIN_NEIGHBOURS of them did.
+    The page may be right, but its neighbours moved on without it. Hubs (see
+    STALE_HUB_DEGREE) do not count as neighbours. Most behind first.
     """
     pages = db.workspace_pages(workspace_id)
     by_slug = {p.slug: p for p in pages}
@@ -411,14 +412,15 @@ def stale_pages(workspace_id: int, *, k: int = 10) -> list[dict]:
             if len(neighbours[s]) <= STALE_HUB_DEGREE
         ]
         lag = max(newer, default=0)
-        if lag >= STALE_DAYS:
+        behind = sum(1 for d in newer if d >= STALE_DAYS)
+        if behind >= STALE_MIN_NEIGHBOURS:
             out.append(
                 {
                     "slug": page.slug,
                     "title": page.title,
                     "updated_at": page.updated_at,
                     "days_behind": lag,
-                    "newer_neighbours": sum(1 for d in newer if d >= STALE_DAYS),
+                    "newer_neighbours": behind,
                 }
             )
     out.sort(key=lambda p: p["days_behind"], reverse=True)

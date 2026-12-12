@@ -2973,7 +2973,7 @@ html {
 /* §12 adapted: .graph-node is a <g> around a circle and a text, so fill and stroke go on those. Orphan and broken states are doction's own. */
 .graph-canvas {
   flex: 1;
-  min-height: 320px;
+  min-height: max(320px, 60vh);
   width: 100%;
   /* §12: soft tonal depth from the centre, no strong grid. */
   background: radial-gradient(

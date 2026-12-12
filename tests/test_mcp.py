@@ -251,12 +251,14 @@ def test_suggest_type_has_no_opinion_without_clues_and_respects_a_declared_type(
     assert (tipada["mode"], tipada["type"]) == ("frontmatter", "Person")
 
 
-def test_stale_pages_flags_a_page_its_neighbour_left_behind(client):
+def test_stale_pages_flags_a_page_its_neighbours_left_behind(client):
     from app import db
 
     token = get_token(client)
-    mcp_call(client, token, "create_page", {"title": "Vieja", "content": "vive en [[nueva]]"})
+    contenido = "vive en [[nueva]] y [[otra]]"
+    mcp_call(client, token, "create_page", {"title": "Vieja", "content": contenido})
     mcp_call(client, token, "create_page", {"title": "Nueva", "content": "reciente"})
+    mcp_call(client, token, "create_page", {"title": "Otra", "content": "tambien"})
     with db.connect() as conn:
         conn.execute(
             "UPDATE pages SET updated_at = '2026-01-01T00:00:00+00:00' WHERE slug = 'vieja'"
@@ -264,6 +266,21 @@ def test_stale_pages_flags_a_page_its_neighbour_left_behind(client):
     stale = tool_data(mcp_call(client, token, "workspace_insights", {}))["stale"]
     assert [p["slug"] for p in stale if p["slug"] in {"vieja", "nueva"}] == ["vieja"]
     assert stale[0]["days_behind"] >= 30
+    assert stale[0]["newer_neighbours"] == 2
+
+
+def test_stale_pages_needs_two_newer_neighbours(client):
+    from app import db
+
+    token = get_token(client)
+    mcp_call(client, token, "create_page", {"title": "Sola", "content": "vive en [[reciente]]"})
+    mcp_call(client, token, "create_page", {"title": "Reciente", "content": "x"})
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE pages SET updated_at = '2026-01-01T00:00:00+00:00' WHERE slug = 'sola'"
+        )
+    stale = tool_data(mcp_call(client, token, "workspace_insights", {}))["stale"]
+    assert "sola" not in {p["slug"] for p in stale}
 
 
 def test_stale_pages_ignores_a_hub_that_cites_many_pages(client):

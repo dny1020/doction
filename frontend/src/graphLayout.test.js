@@ -158,8 +158,8 @@ describe('fitView', () => {
     }
   })
 
-  it('does not blow up a small graph past 1.5x', () => {
-    expect(fitView([{ slug: 'a', title: 'A', x: 0, y: 0 }], 800, 500).k).toBe(1.5)
+  it('does not blow up a small graph past 2.5x', () => {
+    expect(fitView([{ slug: 'a', title: 'A', x: 0, y: 0 }], 800, 500).k).toBe(2.5)
   })
 
   it('does nothing before the canvas has a size or the nodes a position', () => {
