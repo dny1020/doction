@@ -95,7 +95,7 @@ server {
     ssl_certificate     /etc/letsencrypt/live/wiki.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/wiki.example.com/privkey.pem;
 
-    # Uploaded images and PDFs. Raise it if you paste large screenshots.
+    # Uploaded images and imported documents (up to 20 MB). Raise it for larger files.
     client_max_body_size 25m;
 
     location / {

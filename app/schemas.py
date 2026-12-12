@@ -431,6 +431,13 @@ class Upload(_Out):
     url: str
 
 
+class ImportedDocument(_Out):
+    """A document converted to markdown, for the author to review before saving."""
+
+    title: str
+    markdown: str
+
+
 # ── MCP ──────────────────────────────────────────────────────────────────────
 
 

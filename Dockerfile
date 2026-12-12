@@ -76,12 +76,12 @@ RUN uv sync --frozen --no-dev && uv cache clean \
 # CI passes the ISO week, so the apt upgrade below reruns weekly despite the build cache.
 ARG APT_REFRESH=
 
-# Opt-in OCR (OCR_UPLOADS=1) plus Debian security updates. Here, not in `base`, so the
+# Opt-in OCR (OCR_UPLOADS=1; poppler-utils renders scanned PDFs for it) plus Debian security updates. Here, not in `base`, so the
 # `test` stage does not pay for it.
 RUN apt-get update -qq \
     && apt-get -y --no-install-recommends upgrade \
     && apt-get install -y --no-install-recommends \
-        tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa \
+        tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # The embedding model, baked in so semantic search works offline; pinned by revision and

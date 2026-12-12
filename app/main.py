@@ -36,6 +36,7 @@ from app import (
     graph,
     graph_contract,
     i18n,
+    importer,
     mcp,
     meta,
     ocr,
@@ -1365,6 +1366,21 @@ async def upload_image(request: Request, file: UploadFile = File(...)):
         _OCR_TASKS.add(task)
         task.add_done_callback(_OCR_TASKS.discard)
     return {"url": f"/uploads/{name}"}
+
+
+@app.post("/api/import", tags=["uploads"], response_model=out.ImportedDocument)
+async def import_document(request: Request, file: UploadFile = File(...)):
+    """Converts a PDF, docx, odt, epub, pptx, xlsx or csv to markdown. It saves nothing:
+    the editor shows the result so the author reviews it before creating the page."""
+    _api_user(request)
+    datos = await file.read(importer.MAX_IMPORT_BYTES + 1)
+    if len(datos) > importer.MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="File too large (max 20 MB)")
+    try:
+        markdown = await asyncio.to_thread(importer.convertir, datos)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    return {"title": Path(file.filename or "").stem, "markdown": markdown}
 
 
 # In-memory login rate limit, keyed by (ip, email) over a sliding window. Enough for a

@@ -254,6 +254,38 @@ export default function Editor({ mode }) {
     }
   }
 
+  // Converts a PDF, docx... on the server and puts the markdown in the editor, where the
+  // author reads it before saving: nothing is created until then.
+  async function importDocument(file) {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    setUploading(true)
+    try {
+      const res = await fetch(withWorkspace('/api/import'), {
+        method: 'POST',
+        body: form,
+        credentials: 'same-origin',
+      })
+      let data = null
+      try {
+        data = await res.json()
+      } catch {
+        data = null
+      }
+      if (res.ok && data) {
+        if (!title.trim()) setTitle(data.title)
+        insertAtCursor(data.markdown)
+        toast(t('import_done'))
+      } else {
+        toast((data && data.detail) || t('import_failed'), 'error')
+      }
+    } catch {
+      toast(t('import_failed'), 'error')
+    } finally {
+      setUploading(false)
+    }
+  }
+
   async function onPaste(event) {
     const items = event.clipboardData ? Array.from(event.clipboardData.items) : []
     for (const item of items) {
@@ -274,8 +306,16 @@ export default function Editor({ mode }) {
   async function onDrop(event) {
     if (!hasFiles(event)) return
     event.preventDefault()
-    const images = Array.from(event.dataTransfer.files).filter((f) => f.type.startsWith('image/'))
-    for (const file of images) await uploadImage(file)
+    for (const file of Array.from(event.dataTransfer.files)) {
+      if (file.type.startsWith('image/')) await uploadImage(file)
+      else await importDocument(file)
+    }
+  }
+
+  async function onPickDocument(event) {
+    const file = event.target.files[0]
+    event.target.value = ''
+    if (file) await importDocument(file)
   }
 
   if (!loaded) return <div className="placeholder">{t('loading')}</div>
@@ -294,6 +334,15 @@ export default function Editor({ mode }) {
         />
         <div className="editor-actions">
           {uploading && <span className="meta">{t('img_uploading')}</span>}
+          <label className="btn">
+            {t('import_document')}
+            <input
+              type="file"
+              hidden
+              accept=".pdf,.docx,.odt,.rtf,.epub,.pptx,.xlsx,.csv"
+              onChange={onPickDocument}
+            />
+          </label>
           <button
             className="btn editor-preview-toggle"
             type="button"
