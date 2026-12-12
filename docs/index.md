@@ -68,7 +68,7 @@ not here. There is no LLM, no API key and no SaaS inside it.
     ---
 
     The server is JSON only. Browsers, scripts and agents use the same pages and auth, and
-    `/api/mcp` offers 27 tools, from search to writing one section of a page.
+    `/api/mcp` offers 44 tools, from search to writing one section of a page.
 
 -   **[Local ML, no LLM](architecture.md#local-ml-without-an-llm)**
 

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
+  Activity,
   Bell,
   Check,
   ChevronsUpDown,
+  Hash,
   Share2,
   LogOut,
   PanelLeftClose,
@@ -231,6 +233,12 @@ export default function Sidebar({ ws, pages, pagesReady, pagesError, onReload, o
         </Link>
         <Link className="side-link" to={wsPath(ws, '/graph')}>
           <Share2 className="lucide" size={15} /> {t('graph')}
+        </Link>
+        <Link className="side-link" to={wsPath(ws, '/tags')}>
+          <Hash className="lucide" size={15} /> {t('tags')}
+        </Link>
+        <Link className="side-link" to={wsPath(ws, '/health')}>
+          <Activity className="lucide" size={15} /> {t('health')}
         </Link>
         <Link className="new-btn" to={newPagePath(ws)}>
           <Plus className="lucide" size={15} /> {t('new_page')}

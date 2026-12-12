@@ -218,6 +218,68 @@ def _tool_get_page_history(user_id: int, args: dict) -> list[dict]:
     return [dataclasses.asdict(entry) for entry in history]
 
 
+def _tool_get_page_diff(user_id: int, args: dict) -> dict:
+    slug = _require(args, "slug")
+    sha = _require(args, "sha")
+    ws = _workspace(user_id, args)
+    if db.get_page(slug, int(ws.id)) is None:
+        raise ValueError(f"Page not found: {slug}")
+    diff = git_repo.diff_page(ws.slug, slug, sha)
+    if diff is None:
+        raise ValueError(f"Commit not found: {sha}")
+    return {"slug": slug, "sha": sha, "diff": diff}
+
+
+def _tool_restore_page_version(user_id: int, args: dict) -> dict:
+    slug = _require(args, "slug")
+    sha = _require(args, "sha")
+    ws = _workspace(user_id, args)
+    page = db.get_page(slug, int(ws.id))
+    if page is None:
+        raise ValueError(f"Page not found: {slug}")
+    content = git_repo.get_page_at_commit(ws.slug, slug, sha)
+    if content is None:
+        raise ValueError(f"Version not found: {sha}")
+    db.update_page(
+        user_id,
+        int(ws.id),
+        slug,
+        page.title,
+        content,
+        expected_revision=args.get("expected_revision"),
+    )
+    _git_commit(user_id, ws, slug, page.title, content)
+    return {"slug": slug, "restored_from": sha}
+
+
+def _tool_list_trash(user_id: int, args: dict) -> list[dict]:
+    ws = _workspace(user_id, args)
+    return [
+        {"slug": p.slug, "title": p.title, "deleted_at": p.deleted_at}
+        for p in db.list_deleted_pages(int(ws.id))
+    ]
+
+
+def _tool_restore_page(user_id: int, args: dict) -> dict:
+    slug = _require(args, "slug")
+    ws = _workspace(user_id, args)
+    if not db.restore_page(int(ws.id), slug):
+        raise ValueError(f"Page not found in trash: {slug}")
+    return {"slug": slug, "restored": True}
+
+
+def _tool_list_tags(user_id: int, args: dict) -> list[dict]:
+    return db.tag_counts(int(_workspace(user_id, args).id))
+
+
+def _tool_list_recent_changes(user_id: int, args: dict) -> dict:
+    ws = _workspace(user_id, args)
+    since = str(args.get("since") or "")
+    limit = min(int(args.get("limit") or 100), 500)
+    changes = db.recent_changes(int(ws.id), since, limit)
+    return {"changes": changes, "cursor": changes[-1]["changed_at"] if changes else since}
+
+
 def _tool_extract(user_id: int, args: dict) -> list[dict]:
     ws = _workspace(user_id, args)
     pages = db.extract_pages(
@@ -527,6 +589,67 @@ TOOLS: list[dict] = [
         },
     },
     {
+        "name": "get_page_diff",
+        "description": "The unified diff that a page version (sha from get_page_history) "
+        "introduced.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "slug": {"type": "string"},
+                "sha": {"type": "string"},
+                **_WORKSPACE_PROP,
+            },
+            "required": ["slug", "sha"],
+        },
+    },
+    {
+        "name": "restore_page_version",
+        "description": "Restore an older version of a page (sha from get_page_history) as a new "
+        "version, so an agent can undo its own change. History is kept.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "slug": {"type": "string"},
+                "sha": {"type": "string"},
+                **_WORKSPACE_PROP,
+            },
+            "required": ["slug", "sha"],
+        },
+    },
+    {
+        "name": "list_trash",
+        "description": "Deleted pages that can still be recovered (slug, title, deleted_at).",
+        "inputSchema": {"type": "object", "properties": {**_WORKSPACE_PROP}},
+    },
+    {
+        "name": "restore_page",
+        "description": "Take a deleted page back out of the trash. Purging stays a human action.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"slug": {"type": "string"}, **_WORKSPACE_PROP},
+            "required": ["slug"],
+        },
+    },
+    {
+        "name": "list_tags",
+        "description": "Every tag in use in a workspace with its page count, most used first.",
+        "inputSchema": {"type": "object", "properties": {**_WORKSPACE_PROP}},
+    },
+    {
+        "name": "list_recent_changes",
+        "description": "Pages saved or deleted since a cursor, oldest first. Pass the returned "
+        "`cursor` as `since` next time to see only what is new; omit `since` for the first "
+        "call. The cursor is inclusive, so the last change may come back once more.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "since": {"type": "string", "description": "Cursor from a previous call."},
+                "limit": {"type": "integer", "default": 100, "maximum": 500},
+                **_WORKSPACE_PROP,
+            },
+        },
+    },
+    {
         "name": "extract",
         "description": (
             "Structured query over page frontmatter/tags (no LLM). Filter a workspace "
@@ -774,6 +897,12 @@ TOOL_HANDLERS: dict[str, Callable[[int, dict], dict | list | str]] = {
     "list_children": _tool_list_children,
     "update_page": _tool_update_page,
     "get_page_history": _tool_get_page_history,
+    "get_page_diff": _tool_get_page_diff,
+    "restore_page_version": _tool_restore_page_version,
+    "list_trash": _tool_list_trash,
+    "restore_page": _tool_restore_page,
+    "list_tags": _tool_list_tags,
+    "list_recent_changes": _tool_list_recent_changes,
     "extract": _tool_extract,
     "list_backlinks": _tool_list_backlinks,
     "get_linked_knowledge": _tool_get_linked_knowledge,

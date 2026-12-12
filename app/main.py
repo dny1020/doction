@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import jwt
-from fastapi import APIRouter, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import (
@@ -456,6 +456,26 @@ def api_create_page(request: Request, body: _PageIn):
     title = page.title if page else body.title
     _commit_page(request, wid, slug, title, page.content if page else body.content)
     return {"slug": slug, "title": title}
+
+
+@api_router.get("/tags", tags=["pages"], response_model=list[out.TagCount])
+def api_tags(request: Request):
+    uid = _api_user(request)
+    return db.tag_counts(_api_workspace(request, uid))
+
+
+@api_router.get("/tags/{tag}", tags=["pages"], response_model=list[out.TaggedPage])
+def api_tag_pages(request: Request, tag: str):
+    uid = _api_user(request)
+    return db.pages_with_tag(_api_workspace(request, uid), tag)
+
+
+@api_router.get("/changes", tags=["pages"], response_model=out.Changes)
+def api_changes(request: Request, since: str = "", limit: int = Query(100, ge=1, le=500)):
+    """What changed after `since` (an earlier `cursor`), for an agent catching up."""
+    uid = _api_user(request)
+    changes = db.recent_changes(_api_workspace(request, uid), since, limit)
+    return {"changes": changes, "cursor": changes[-1]["changed_at"] if changes else since}
 
 
 @api_router.get("/pages/{slug}/history", tags=["pages"], response_model=list[out.HistoryEntry])

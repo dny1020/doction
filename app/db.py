@@ -1934,6 +1934,65 @@ def workspace_tags(workspace_id: int) -> list[str]:
         return [r["tag"] for r in rows]
 
 
+def tag_counts(workspace_id: int) -> list[dict]:
+    """Each tag in use with the number of live pages carrying it, most used first."""
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT t.tag, count(*) AS pages
+            FROM page_tags t
+            JOIN pages p ON p.id = t.page_id
+            WHERE p.workspace_id = %s AND p.deleted_at IS NULL
+            GROUP BY t.tag
+            ORDER BY pages DESC, t.tag
+            """,
+            (workspace_id,),
+        ).fetchall()
+        return [{"tag": r["tag"], "pages": r["pages"]} for r in rows]
+
+
+def pages_with_tag(workspace_id: int, tag: str) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT p.slug, p.title
+            FROM page_tags t
+            JOIN pages p ON p.id = t.page_id
+            WHERE p.workspace_id = %s AND p.deleted_at IS NULL AND t.tag = %s
+            ORDER BY p.title
+            """,
+            (workspace_id, tag.strip().lstrip("#").lower()),
+        ).fetchall()
+        return [{"slug": r["slug"], "title": r["title"]} for r in rows]
+
+
+def recent_changes(workspace_id: int, since: str = "", limit: int = 100) -> list[dict]:
+    """Pages saved or deleted from `since` on, oldest first, so the last `changed_at` is the
+    cursor for the next call. Timestamps have one-second resolution, so the cursor is
+    inclusive: the last change can come back once more, but none is ever skipped."""
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT slug, title, COALESCE(deleted_at, updated_at) AS changed_at,
+                   deleted_at IS NOT NULL AS deleted
+            FROM pages
+            WHERE workspace_id = %s AND COALESCE(deleted_at, updated_at) >= %s
+            ORDER BY changed_at, slug
+            LIMIT %s
+            """,
+            (workspace_id, since, limit),
+        ).fetchall()
+        return [
+            {
+                "slug": r["slug"],
+                "title": r["title"],
+                "changed_at": r["changed_at"],
+                "action": "deleted" if r["deleted"] else "updated",
+            }
+            for r in rows
+        ]
+
+
 def pages_to_embed(limit: int = 10) -> list[EmbedTarget]:
     """Pages marked embed_dirty and waiting to be embedded."""
     with connect() as conn:

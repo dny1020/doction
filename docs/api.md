@@ -106,6 +106,9 @@ DELETE /api/pages/{slug}
 GET    /api/pages/{slug}
 PUT    /api/pages/{slug}
 GET    /api/pages/{slug}/children
+GET    /api/tags
+GET    /api/tags/{tag}
+GET    /api/changes
 GET    /api/pages/{slug}/history
 GET    /api/pages/{slug}/history/{sha}
 GET    /api/pages/{slug}/history/{sha}/diff
@@ -186,7 +189,7 @@ a PDF, docx, odt, rtf, epub, pptx, xlsx or csv (up to 20 MB) to markdown and ret
 `{title, markdown}`; it saves nothing, so the editor shows the result for review. A scanned PDF
 needs `OCR_UPLOADS=1`.
 
-**mcp** is the whole Model Context Protocol server, 27 tools behind one JSON-RPC endpoint. See
+**mcp** is the whole Model Context Protocol server, 44 tools behind one JSON-RPC endpoint. See
 [agents and MCP](mcp.md).
 
 **system** is what a monitor or an operator reads: `/health` for liveness and readiness, and

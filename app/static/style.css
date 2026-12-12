@@ -3056,6 +3056,22 @@ html {
 .page-reminders h2 { margin: 0; font-size: var(--text-lg); }
 @media (max-width: 540px) { .reminders-filters { grid-template-columns: 1fr; } .reminder-row .row-actions { width: 100%; } }
 
+/* === Tags page ============================================================ */
+.tag-list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-6); padding: 0; list-style: none; }
+.tag-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+.tag-chip:hover, .tag-chip.active { border-color: var(--accent); color: var(--accent); }
+
 /* === Print ================================================================ */
 /* "Export as PDF" is the browser's print. Only the document goes to paper: the sheet
    (sidebar, bars, toc, actions) and the paper's own frame stay on screen. */

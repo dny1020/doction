@@ -96,6 +96,12 @@ def test_tools_list(client):
         "list_children",
         "update_page",
         "get_page_history",
+        "get_page_diff",
+        "restore_page_version",
+        "list_trash",
+        "restore_page",
+        "list_tags",
+        "list_recent_changes",
         "extract",
         "list_backlinks",
         "get_linked_knowledge",
@@ -183,6 +189,53 @@ def test_update_page(client):
     page = tool_data(mcp_call(client, token, "get_page", {"slug": created["slug"]}))
     assert page["content"] == "v2"
     assert page["title"] == "Draft"
+
+
+def test_restore_page_version_undoes_a_change_and_diff_shows_it(client):
+    token = get_token(client)
+    slug = tool_data(mcp_call(client, token, "create_page", {"title": "Undo", "content": "uno"}))[
+        "slug"
+    ]
+    tool_data(mcp_call(client, token, "update_page", {"slug": slug, "content": "dos"}))
+    history = tool_data(mcp_call(client, token, "get_page_history", {"slug": slug}))
+    primero, ultimo = history[-1]["sha"], history[0]["sha"]
+    diff = tool_data(mcp_call(client, token, "get_page_diff", {"slug": slug, "sha": ultimo}))
+    assert "+dos" in diff["diff"]
+    tool_data(mcp_call(client, token, "restore_page_version", {"slug": slug, "sha": primero}))
+    page = tool_data(mcp_call(client, token, "get_page", {"slug": slug}))
+    assert page["content"].strip() == "uno"
+
+
+def test_trash_can_be_listed_and_restored(client):
+    token = get_token(client)
+    slug = tool_data(mcp_call(client, token, "create_page", {"title": "Gone", "content": "x"}))[
+        "slug"
+    ]
+    tool_data(mcp_call(client, token, "delete_page", {"slug": slug}))
+    assert slug in [p["slug"] for p in tool_data(mcp_call(client, token, "list_trash", {}))]
+    tool_data(mcp_call(client, token, "restore_page", {"slug": slug}))
+    assert tool_data(mcp_call(client, token, "list_trash", {})) == []
+
+
+def test_list_tags_counts_pages(client):
+    token = get_token(client)
+    for titulo in ("A", "B"):
+        mcp_call(client, token, "create_page", {"title": titulo, "content": "hola #redes"})
+    tags = tool_data(mcp_call(client, token, "list_tags", {}))
+    assert {"tag": "redes", "pages": 2} in tags
+
+
+def test_recent_changes_cursor_returns_only_what_is_new(client):
+    token = get_token(client)
+    mcp_call(client, token, "create_page", {"title": "Uno", "content": "a"})
+    primera = tool_data(mcp_call(client, token, "list_recent_changes", {}))
+    assert "uno" in [c["slug"] for c in primera["changes"]]
+    mcp_call(client, token, "create_page", {"title": "Dos", "content": "b"})
+    nueva = tool_data(mcp_call(client, token, "list_recent_changes", {"since": primera["cursor"]}))
+    assert "dos" in [c["slug"] for c in nueva["changes"]]
+    # Inclusive cursor: nothing is skipped, the last change may repeat.
+    repetida = tool_data(mcp_call(client, token, "list_recent_changes", {"since": nueva["cursor"]}))
+    assert "dos" in [c["slug"] for c in repetida["changes"]]
 
 
 def test_get_page_history(client):

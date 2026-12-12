@@ -431,6 +431,30 @@ class Upload(_Out):
     url: str
 
 
+class TagCount(_Out):
+    tag: str
+    pages: int
+
+
+class TaggedPage(_Out):
+    slug: str
+    title: str
+
+
+class Change(_Out):
+    slug: str
+    title: str
+    changed_at: str
+    action: Literal["updated", "deleted"]
+
+
+class Changes(_Out):
+    """Changes after a cursor; pass `cursor` back as `since` to continue."""
+
+    changes: list[Change]
+    cursor: str
+
+
 class ImportedDocument(_Out):
     """A document converted to markdown, for the author to review before saving."""
 

@@ -35,6 +35,8 @@ WRITE_TOOLS = {
     "remove_knowledge_relation": "relate",
     "add_entity_alias": "update",
     "retry_page_version": "update",
+    "restore_page_version": "update",
+    "restore_page": "update",
 }
 
 
@@ -54,7 +56,13 @@ def authorize_tool(user_id, name, args):
         return
     ws = workspace_for(user_id, args)
     # A workspace-wide read is required for tools exposing related pages.
-    page_reads = {"get_page", "read_page_raw", "read_page_sections", "get_page_history"}
+    page_reads = {
+        "get_page",
+        "read_page_raw",
+        "read_page_sections",
+        "get_page_history",
+        "get_page_diff",
+    }
     slug = args.get("slug") if name in WRITE_TOOLS or name in page_reads else None
     access.require(ws.slug, WRITE_TOOLS.get(name, "read"), slug)
     # Relationships and hierarchy changes cannot disclose or alter an ungranted target.
@@ -86,7 +94,8 @@ def authorize_rest(request):
             raise PermissionError("Operation not permitted")
         access.require(ws.slug, action, None if match[2] == "view" else match[1])
         return
-    if path in {"/api/search", "/api/graph", "/api/insights"} and request.method == "GET":
+    listings = {"/api/search", "/api/graph", "/api/insights", "/api/tags", "/api/changes"}
+    if path in listings and request.method == "GET":
         ws = request.state.workspace
         if ws is None or request.state.workspace_denied:
             raise PermissionError("Workspace not permitted")

@@ -1,7 +1,7 @@
 # Agents and MCP
 
 doction speaks MCP (Model Context Protocol) natively at `POST /api/mcp`: JSON-RPC 2.0,
-stateless, no SDK. 38 tools over the same data the REST API and the web UI see.
+stateless, no SDK. 44 tools over the same data the REST API and the web UI see.
 
 The division of labour is the important part. **doction retrieves; your agent generates.**
 There is no language model inside doction, so no tool here writes prose — `summarize_page`
@@ -127,6 +127,12 @@ wikilink is information, and it is how you find the page someone meant to write.
 | `rename_page` | change a slug, leaving an alias so old links resolve |
 | `delete_page` | soft-delete to the trash |
 | `get_page_history` | a page's git history |
+| `get_page_diff` | the diff one version introduced |
+| `restore_page_version` | bring an older version back as a new one (an agent can undo its own change) |
+| `list_trash` | deleted pages that can still be recovered |
+| `restore_page` | take a page out of the trash (purging stays human) |
+| `list_tags` | every tag in use with its page count |
+| `list_recent_changes` | pages saved or deleted since a cursor, for catching up after a session |
 | `search_pages` | full-text search |
 | `search_knowledge` | fused lexical + vector ranking |
 | `get_rag_context` | assembled passages within a character budget |
