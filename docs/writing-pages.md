@@ -155,6 +155,9 @@ so a word that appears only in the metadata block is still findable.
 
 ### Finding pages by tag
 
+The **Tags** page in the sidebar lists every tag with its page count, and each tag opens the
+pages that carry it (`GET /api/tags` and `GET /api/tags/{tag}`).
+
 Tags are stored per page and are what the tag filters in the interface are built from. Note that
 **search has no field syntax**: `tag:voip` in a query is not a tag filter, it is two ordinary
 terms, one of which is the literal word "tag". See [searching](search.md#there-is-no-query-syntax).
@@ -201,6 +204,24 @@ The row is not gone, it is marked deleted, and the page is in the trash:
 
 So a delete is recoverable and a purge is not. The git history survives a purge, because the
 commits are in the repo rather than in the database.
+
+## Importing and exporting a page
+
+**Import.** The editor accepts a PDF, docx, odt, rtf, epub, pptx, xlsx or csv (drop it on the
+editor or use the import button) and turns it into markdown for you to review before saving.
+`POST /api/import` does the same for scripts, up to 20 MB. The conversion runs locally with
+`anydoc`; nothing leaves your network. A scanned PDF has no text to read, so it needs
+`OCR_UPLOADS=1`, which renders up to 20 pages and runs `tesseract` on them.
+
+**Export.** The reader's menu has *Export PDF* and *Download .md*. The PDF is the browser's own
+print dialog with a print stylesheet (light theme, no sidebar, A4), so there is no server-side
+renderer and no new dependency.
+
+**Writing links.** Typing `[[` in the editor opens a list of pages in the workspace; Enter or Tab
+completes the link.
+
+**Wide tables.** A table wider than the page column scrolls inside its own box rather than
+spilling past the column. In print it is laid out in full.
 
 ## Getting everything out
 

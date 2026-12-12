@@ -118,6 +118,19 @@ Each label sits centred under its node, and a title longer than 24 characters is
 to the titles it has to place, so labels do not overlap — `frontend/src/graphLayout.test.js`
 settles the simulation and fails if any two label boxes intersect.
 
+The layout is not bounded by the canvas, so when the simulation settles the view fits itself
+once to show every node and label (`fitView` in `graphLayout.js`, up to 2.5x). After that pan
+and zoom are yours, and **Fit to view** re-frames the graph on demand.
+
+### Workspace health
+
+`/w/<workspace>/health` shows what `workspace_insights` finds: central pages, orphans, broken
+links, near-duplicates, and **pages worth reviewing**. A page is listed there when at least
+`STALE_MIN_NEIGHBOURS` (2) of the pages it links with were saved `STALE_DAYS` (30) or more after
+it. Hubs, pages with more than `STALE_HUB_DEGREE` (8) links, do not count as neighbours, because
+a hub is edited for reasons that say nothing about the pages around it. It is a prompt to look,
+not a verdict: the page may well still be right.
+
 ### Reading the graph without drawing it
 
 `GET /api/insights` answers the same questions as prose instead of geometry, and it is usually

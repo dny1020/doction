@@ -136,6 +136,8 @@ which is a third-party renderer, needed exactly that bridging.
 | Summaries | TextRank — **extractive**, it selects existing sentences and never writes new text |
 | Central pages, hubs, orphans | PageRank |
 | Topic clusters | deterministic k-means |
+| Page type (`suggest_type`) | keyword clues in title (x3), headings (x2) and body (x1, capped at 3); a candidate needs a score of at least `TYPE_MIN_SCORE` (5). Rules, not a trained model |
+| Pages worth reviewing | a page its neighbours left behind: 2 or more linked pages saved 30+ days later, ignoring hubs |
 
 numpy only. No NetworkX, no scikit-learn. Every result carries a `mode` field saying how
 it was produced, so a caller can tell a vector-based answer from a keyword fallback.
