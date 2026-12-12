@@ -5,6 +5,7 @@ import {
   LABEL_BASELINE,
   NODE_R,
   buildSimulation,
+  fitView,
   labelOf,
   radius,
 } from '../graphLayout.js'
@@ -44,6 +45,12 @@ export default function Graph() {
   // World origin is (0,0) because that is where `forceCenter` pulls, but in an SVG (0,0)
   // is the corner: without measuring the canvas the graph draws against the edge.
   const [size, setSize] = useState({ w: 0, h: 0 })
+
+  // The simulation's callbacks outlive a render, so they read the canvas size from a ref.
+  const sizeRef = useRef(size)
+  sizeRef.current = size
+  // The graph fits itself once per layout; after that pan and zoom are the reader's.
+  const fittedRef = useRef(false)
 
   const svgRef = useRef(null)
   const simRef = useRef(null)
@@ -112,17 +119,27 @@ export default function Graph() {
 
     simRef.current = sim
 
+    fittedRef.current = false
+    const fit = () => {
+      if (fittedRef.current) return
+      fittedRef.current = true
+      setView(fitView(nodes, sizeRef.current.w, sizeRef.current.h))
+    }
+
     // With reduced motion the entrance is not animated: the layout is solved in full
     // before the first paint and drawn already still.
     if (reducedMotion()) {
       sim.tick(300)
+      fit()
       setTick((n) => n + 1)
       return () => sim.stop()
     }
     sim.on('tick', () => setTick((n) => n + 1))
+    sim.on('end', fit)
     sim.alpha(1).restart()
     return () => {
       sim.on('tick', null)
+      sim.on('end', null)
       sim.stop()
     }
   }, [data])
@@ -242,6 +259,13 @@ export default function Graph() {
               <option value="wikilink">{t('graph_references')}</option>
             </select>
           </label>
+          <button
+            className="btn btn-sm"
+            type="button"
+            onClick={() => setView(fitView(nodesRef.current, size.w, size.h))}
+          >
+            {t('graph_fit')}
+          </button>
           <label>
             {t('graph_focus')}
             <select className="field" value={focus} onChange={(e) => setFocus(e.target.value)}>

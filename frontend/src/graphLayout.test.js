@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { LABEL_BASELINE, buildSimulation, halfLabel, labelOf, radius } from './graphLayout.js'
+import {
+  LABEL_BASELINE,
+  buildSimulation,
+  fitView,
+  halfLabel,
+  labelOf,
+  radius,
+} from './graphLayout.js'
 
 // The graph view's defect was a layout one: nodes collapsed into the centre, labels on top of
 // each other, most of the canvas empty. That is measurable, so it is measured here rather than
@@ -130,5 +137,33 @@ describe('labels are bounded', () => {
   it('survives a page with no title', () => {
     expect(labelOf(undefined)).toBe('')
     expect(halfLabel({ title: undefined })).toBe(0)
+  })
+})
+
+describe('fitView', () => {
+  const nodos = [
+    { slug: 'a', title: 'Alfa', x: -900, y: -300 },
+    { slug: 'b', title: 'Beta', x: 1100, y: 500 },
+  ]
+
+  it('shrinks a layout wider than the canvas until every node is inside', () => {
+    const { k, x, y } = fitView(nodos, 800, 500)
+    expect(k).toBeLessThan(1)
+    for (const n of nodos) {
+      // Where the node lands on screen, centred on the canvas.
+      expect(400 + k * (n.x + x)).toBeGreaterThan(0)
+      expect(400 + k * (n.x + x)).toBeLessThan(800)
+      expect(250 + k * (n.y + y)).toBeGreaterThan(0)
+      expect(250 + k * (n.y + y)).toBeLessThan(500)
+    }
+  })
+
+  it('does not blow up a small graph past 1.5x', () => {
+    expect(fitView([{ slug: 'a', title: 'A', x: 0, y: 0 }], 800, 500).k).toBe(1.5)
+  })
+
+  it('does nothing before the canvas has a size or the nodes a position', () => {
+    expect(fitView(nodos, 0, 0)).toEqual({ x: 0, y: 0, k: 1 })
+    expect(fitView([{ slug: 'a', title: 'A' }], 800, 500)).toEqual({ x: 0, y: 0, k: 1 })
   })
 })

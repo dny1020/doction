@@ -30,6 +30,30 @@ export function radius(node) {
   return Math.min(MAX_R, NODE_R + Math.sqrt(node.incoming || 0) * 2.5)
 }
 
+// The pan and zoom that put every node, with its label, inside a canvas of w x h. The
+// layout is not bounded by the canvas, so without this the edges of the graph are cut off.
+// screen = centre + k * (world + pan), so centring the box means panning by minus its centre.
+export function fitView(nodes, w, h, pad = 24) {
+  const placed = nodes.filter((n) => Number.isFinite(n.x) && Number.isFinite(n.y))
+  if (placed.length === 0 || !w || !h) return { x: 0, y: 0, k: 1 }
+  let x0 = Infinity
+  let x1 = -Infinity
+  let y0 = Infinity
+  let y1 = -Infinity
+  for (const n of placed) {
+    const half = Math.max(radius(n), halfLabel(n))
+    x0 = Math.min(x0, n.x - half)
+    x1 = Math.max(x1, n.x + half)
+    y0 = Math.min(y0, n.y - radius(n))
+    y1 = Math.max(y1, n.y + LABEL_BASELINE + 4)
+  }
+  const k = Math.min(
+    1.5,
+    Math.max(0.25, Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0))),
+  )
+  return { x: -(x0 + x1) / 2, y: -(y0 + y1) / 2, k }
+}
+
 // Every distance below is in label widths rather than in pixels chosen by eye. A node is as
 // wide as its name, so a workspace of long titles needs more room than one of short ones,
 // and the simulation is the only place that knows which it has.
