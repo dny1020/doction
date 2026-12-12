@@ -259,6 +259,24 @@ def test_stale_pages_flags_a_page_its_neighbour_left_behind(client):
     assert stale[0]["days_behind"] >= 30
 
 
+def test_stale_pages_ignores_a_hub_that_cites_many_pages(client):
+    from app import db
+
+    token = get_token(client)
+    destinos = [f"p{i}" for i in range(9)]
+    for slug in destinos:
+        mcp_call(client, token, "create_page", {"title": slug, "content": "antigua"})
+    enlaces = " ".join(f"[[{slug}]]" for slug in destinos)
+    mcp_call(client, token, "create_page", {"title": "Informe", "content": enlaces})
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE pages SET updated_at = '2026-01-01T00:00:00+00:00' WHERE slug = ANY(%s)",
+            (destinos,),
+        )
+    stale = tool_data(mcp_call(client, token, "workspace_insights", {}))["stale"]
+    assert not {p["slug"] for p in stale} & set(destinos)
+
+
 def test_list_tags_counts_pages(client):
     token = get_token(client)
     for titulo in ("A", "B"):

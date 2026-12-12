@@ -287,6 +287,8 @@ def _topic_clusters(workspace_id: int, *, max_clusters: int = 5) -> dict:
 # No page in a workspace starts out typed, so there are no labelled examples to train on:
 # the type comes from fixed clues in the title, the headings and the body, and every
 # answer carries the clues that produced it so a person can overrule it.
+# Words that fill a whole infrastructure wiki (arquitectura, repo, contenedor, systemd) are
+# left out on purpose: measured on a real workspace they typed every page the same way.
 TYPE_CLUES = {
     "Incident": (
         "incidente",
@@ -328,10 +330,8 @@ TYPE_CLUES = {
         "proyecto",
         "project",
         "roadmap",
-        "arquitectura",
         "componentes",
         "objetivo",
-        "repo",
     ),
     "Service": (
         "servicio",
@@ -339,9 +339,6 @@ TYPE_CLUES = {
         "endpoint",
         "healthcheck",
         "despliegue",
-        "contenedor",
-        "systemd",
-        "puerto",
     ),
 }
 TYPE_MIN_SCORE = 3
@@ -383,6 +380,9 @@ def suggest_type(workspace_id: int, slug: str) -> dict | None:
 # ── Stale pages ──────────────────────────────────────────────────────────────
 
 STALE_DAYS = 30
+# A page linked with more than this many others is an index or a report: saving it says
+# nothing about each page it cites, so it never counts as the neighbour that moved on.
+STALE_HUB_DEGREE = 8
 
 
 def stale_pages(workspace_id: int, *, k: int = 10) -> list[dict]:
@@ -390,7 +390,8 @@ def stale_pages(workspace_id: int, *, k: int = 10) -> list[dict]:
 
     A page is a candidate for review when a page that links to it, or that it links to,
     was saved at least STALE_DAYS after it. The page may be right, but the neighbour moved
-    on without it. Most behind first.
+    on without it. Hubs (see STALE_HUB_DEGREE) do not count as neighbours. Most behind
+    first.
     """
     pages = db.workspace_pages(workspace_id)
     by_slug = {p.slug: p for p in pages}
@@ -407,6 +408,7 @@ def stale_pages(workspace_id: int, *, k: int = 10) -> list[dict]:
         newer = [
             (datetime.fromisoformat(by_slug[s].updated_at) - mine).days
             for s in neighbours[page.slug]
+            if len(neighbours[s]) <= STALE_HUB_DEGREE
         ]
         lag = max(newer, default=0)
         if lag >= STALE_DAYS:
