@@ -102,6 +102,7 @@ def test_tools_list(client):
         "restore_page",
         "list_tags",
         "list_recent_changes",
+        "suggest_type",
         "extract",
         "list_backlinks",
         "get_linked_knowledge",
@@ -215,6 +216,47 @@ def test_trash_can_be_listed_and_restored(client):
     assert slug in [p["slug"] for p in tool_data(mcp_call(client, token, "list_trash", {}))]
     tool_data(mcp_call(client, token, "restore_page", {"slug": slug}))
     assert tool_data(mcp_call(client, token, "list_trash", {})) == []
+
+
+def test_suggest_type_reads_the_clues_and_shows_them(client):
+    token = get_token(client)
+    mcp_call(
+        client,
+        token,
+        "create_page",
+        {"title": "Incidente 2026-12-03", "content": "## Impacto\nCausa raíz: disco lleno."},
+    )
+    r = tool_data(mcp_call(client, token, "suggest_type", {"slug": "incidente-2026-12-03"}))
+    assert r["mode"] == "rules"
+    assert r["type"] == "Incident"
+    assert "incidente" in r["candidates"][0]["clues"]
+
+
+def test_suggest_type_has_no_opinion_without_clues_and_respects_a_declared_type(client):
+    token = get_token(client)
+    mcp_call(client, token, "create_page", {"title": "Notas", "content": "nada relevante"})
+    mcp_call(
+        client, token, "create_page", {"title": "Ya tipada", "content": "---\ntype: Person\n---\nx"}
+    )
+    neutra = tool_data(mcp_call(client, token, "suggest_type", {"slug": "notas"}))
+    assert neutra["type"] is None and neutra["candidates"] == []
+    tipada = tool_data(mcp_call(client, token, "suggest_type", {"slug": "ya-tipada"}))
+    assert (tipada["mode"], tipada["type"]) == ("frontmatter", "Person")
+
+
+def test_stale_pages_flags_a_page_its_neighbour_left_behind(client):
+    from app import db
+
+    token = get_token(client)
+    mcp_call(client, token, "create_page", {"title": "Vieja", "content": "vive en [[nueva]]"})
+    mcp_call(client, token, "create_page", {"title": "Nueva", "content": "reciente"})
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE pages SET updated_at = '2026-01-01T00:00:00+00:00' WHERE slug = 'vieja'"
+        )
+    stale = tool_data(mcp_call(client, token, "workspace_insights", {}))["stale"]
+    assert [p["slug"] for p in stale if p["slug"] in {"vieja", "nueva"}] == ["vieja"]
+    assert stale[0]["days_behind"] >= 30
 
 
 def test_list_tags_counts_pages(client):

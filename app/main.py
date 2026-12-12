@@ -651,6 +651,21 @@ def api_suggest_tags(request: Request, slug: str):
     return result
 
 
+@api_router.get(
+    "/pages/{slug}/suggest-type",
+    tags=["intelligence"],
+    response_model=out.TypeSuggestion,
+)
+def api_suggest_type(request: Request, slug: str):
+    """Candidate page types from clues in the title, headings and body, with the clues."""
+    uid = _api_user(request)
+    wid = _api_workspace(request, uid)
+    result = suggest.suggest_type(wid, slug)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Page not found")
+    return result
+
+
 @api_router.get("/pages/{slug}/summary", tags=["intelligence"], response_model=out.Summary)
 def api_page_summary(request: Request, slug: str, k: int = 3):
     """Extractive summary (TextRank) of the page; `lead` when semantic search is off."""

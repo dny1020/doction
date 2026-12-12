@@ -1,7 +1,7 @@
 # Agents and MCP
 
 doction speaks MCP (Model Context Protocol) natively at `POST /api/mcp`: JSON-RPC 2.0,
-stateless, no SDK. 44 tools over the same data the REST API and the web UI see.
+stateless, no SDK. 45 tools over the same data the REST API and the web UI see.
 
 The division of labour is the important part. **doction retrieves; your agent generates.**
 There is no language model inside doction, so no tool here writes prose — `summarize_page`
@@ -143,6 +143,7 @@ wikilink is information, and it is how you find the page someone meant to write.
 | `get_workspace_tree` | hierarchy of workspaces, pages, subpages |
 | `suggest_links` | pages this page should link to but does not |
 | `suggest_tags` | candidate tags via TF-IDF |
+| `suggest_type` | candidate page types from clues in title, headings and body, with the clues (rules, not a trained model) |
 | `summarize_page` | extractive TextRank summary (no LLM) |
 | `workspace_insights` | PageRank, orphans, hubs, broken links, duplicates, topic clusters |
 

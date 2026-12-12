@@ -28,8 +28,12 @@ export default function Health() {
   if (datos === null) return <ListSkeleton />
 
   const duplicados = datos.duplicates?.pairs || []
+  const desfasadas = datos.stale || []
   const sinHallazgos =
-    datos.broken_links.length === 0 && datos.orphans.length === 0 && duplicados.length === 0
+    datos.broken_links.length === 0 &&
+    datos.orphans.length === 0 &&
+    duplicados.length === 0 &&
+    desfasadas.length === 0
 
   return (
     <div className="settings">
@@ -72,6 +76,21 @@ export default function Health() {
               <Link className="row-title" to={pagePath(ws, p.slug)}>
                 {p.title}
               </Link>
+            </li>
+          ))}
+        </Seccion>
+      )}
+
+      {desfasadas.length > 0 && (
+        <Seccion titulo={t('health_stale')} ayuda={t('health_stale_desc')}>
+          {desfasadas.map((p) => (
+            <li className="row" key={p.slug}>
+              <Link className="row-title" to={pagePath(ws, p.slug)}>
+                {p.title}
+              </Link>
+              <span className="meta">
+                {p.days_behind} {t('health_days_behind')}
+              </span>
             </li>
           ))}
         </Seccion>

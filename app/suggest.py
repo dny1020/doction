@@ -9,6 +9,7 @@ import logging
 import math
 import re
 from collections import Counter
+from datetime import datetime
 
 import numpy as np
 
@@ -281,9 +282,151 @@ def _topic_clusters(workspace_id: int, *, max_clusters: int = 5) -> dict:
     return {"mode": "semantic", "groups": groups}
 
 
+# ── Page type (rules) ────────────────────────────────────────────────────────
+
+# No page in a workspace starts out typed, so there are no labelled examples to train on:
+# the type comes from fixed clues in the title, the headings and the body, and every
+# answer carries the clues that produced it so a person can overrule it.
+TYPE_CLUES = {
+    "Incident": (
+        "incidente",
+        "incident",
+        "postmortem",
+        "post-mortem",
+        "causa raíz",
+        "causa raiz",
+        "root cause",
+        "línea de tiempo",
+        "linea de tiempo",
+        "timeline",
+        "impacto",
+    ),
+    "Runbook": (
+        "runbook",
+        "procedimiento",
+        "paso a paso",
+        "troubleshooting",
+        "cómo ",
+        "como actualizar",
+        "how to",
+        "restaurar",
+        "rollback",
+        "checklist",
+        "renovación",
+    ),
+    "Decision": (
+        "decisión",
+        "decision",
+        "adr",
+        "alternativas",
+        "trade-off",
+        "consecuencias",
+        "se decidió",
+        "rationale",
+    ),
+    "Project": (
+        "proyecto",
+        "project",
+        "roadmap",
+        "arquitectura",
+        "componentes",
+        "objetivo",
+        "repo",
+    ),
+    "Service": (
+        "servicio",
+        "service",
+        "endpoint",
+        "healthcheck",
+        "despliegue",
+        "contenedor",
+        "systemd",
+        "puerto",
+    ),
+}
+TYPE_MIN_SCORE = 3
+
+
+def suggest_type(workspace_id: int, slug: str) -> dict | None:
+    """Candidate page types from clues in the title (x3), headings (x2) and body (x1, at
+    most 3 hits per clue). A page that already declares `type:` just reports it."""
+    page = db.get_page(slug, workspace_id)
+    if page is None:
+        return None
+    declared = meta.page_type(page.content)
+    if declared:
+        return {"slug": slug, "mode": "frontmatter", "type": declared, "candidates": []}
+    _, body = meta.parse_frontmatter(page.content)
+    body = meta.strip_code(body).lower()
+    title = page.title.lower()
+    headings = " ".join(re.findall(r"^#+\s+(.*)$", body, re.MULTILINE))
+    candidates = []
+    for kind, clues in TYPE_CLUES.items():
+        score = 0
+        seen = []
+        for clue in clues:
+            points = 3 * (clue in title) + 2 * (clue in headings) + min(body.count(clue), 3)
+            if points:
+                score += points
+                seen.append(clue.strip())
+        if score >= TYPE_MIN_SCORE:
+            candidates.append({"type": kind, "score": score, "clues": seen})
+    candidates.sort(key=lambda c: c["score"], reverse=True)
+    return {
+        "slug": slug,
+        "mode": "rules",
+        "type": candidates[0]["type"] if candidates else None,
+        "candidates": candidates[:3],
+    }
+
+
+# ── Stale pages ──────────────────────────────────────────────────────────────
+
+STALE_DAYS = 30
+
+
+def stale_pages(workspace_id: int, *, k: int = 10) -> list[dict]:
+    """Pages left behind by the ones they are linked with.
+
+    A page is a candidate for review when a page that links to it, or that it links to,
+    was saved at least STALE_DAYS after it. The page may be right, but the neighbour moved
+    on without it. Most behind first.
+    """
+    pages = db.workspace_pages(workspace_id)
+    by_slug = {p.slug: p for p in pages}
+    by_id = {p.id: p for p in pages}
+    neighbours: dict[str, set[str]] = {p.slug: set() for p in pages}
+    for edge in db.workspace_links(workspace_id):
+        src = by_id.get(edge.src_page_id)
+        if src is not None and edge.dst_slug in by_slug and edge.dst_slug != src.slug:
+            neighbours[src.slug].add(edge.dst_slug)
+            neighbours[edge.dst_slug].add(src.slug)
+    out = []
+    for page in pages:
+        mine = datetime.fromisoformat(page.updated_at)
+        newer = [
+            (datetime.fromisoformat(by_slug[s].updated_at) - mine).days
+            for s in neighbours[page.slug]
+        ]
+        lag = max(newer, default=0)
+        if lag >= STALE_DAYS:
+            out.append(
+                {
+                    "slug": page.slug,
+                    "title": page.title,
+                    "updated_at": page.updated_at,
+                    "days_behind": lag,
+                    "newer_neighbours": sum(1 for d in newer if d >= STALE_DAYS),
+                }
+            )
+    out.sort(key=lambda p: p["days_behind"], reverse=True)
+    return out[:k]
+
+
 def workspace_insights(workspace_id: int) -> dict:
     """Workspace health: wikilink graph structure, plus duplicates and topic clusters."""
     insights = graph.link_insights(workspace_id)
+    insights["stale"] = stale_pages(workspace_id)
     insights["duplicates"] = find_duplicates(workspace_id)
     if embeddings.semantic_enabled():
         insights["clusters"] = _topic_clusters(workspace_id)

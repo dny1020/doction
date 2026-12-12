@@ -317,6 +317,27 @@ class TagSuggestions(_Out):
     suggestions: list[TagSuggestion]
 
 
+class TypeCandidate(_Out):
+    type: str
+    score: int
+    clues: list[str]
+
+
+class TypeSuggestion(_Out):
+    slug: str
+    mode: str
+    type: str | None
+    candidates: list[TypeCandidate]
+
+
+class StalePage(_Out):
+    slug: str
+    title: str
+    updated_at: str
+    days_behind: int
+    newer_neighbours: int
+
+
 class Summary(_Out):
     slug: str
     mode: str
@@ -375,6 +396,7 @@ class Insights(_Out):
     hubs: list[Hub]
     authorities: list[Authority]
     broken_links: list[BrokenLink]
+    stale: list[StalePage]
     duplicates: Duplicates
     clusters: Clusters
 

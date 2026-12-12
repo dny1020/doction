@@ -1888,7 +1888,7 @@ def workspace_pages(workspace_id: int) -> list[Page]:
     """Live pages for the local ML functions (TF-IDF, suggestions, insights)."""
     with connect() as conn:
         rows = conn.execute(
-            "SELECT id, slug, title, content FROM pages "
+            "SELECT id, slug, title, content, updated_at FROM pages "
             "WHERE workspace_id = %s AND deleted_at IS NULL ORDER BY id",
             (workspace_id,),
         ).fetchall()

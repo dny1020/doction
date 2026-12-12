@@ -425,6 +425,15 @@ def _tool_suggest_links(user_id: int, args: dict) -> dict:
     return result
 
 
+def _tool_suggest_type(user_id: int, args: dict) -> dict:
+    slug = _require(args, "slug")
+    ws = _workspace(user_id, args)
+    result = suggest.suggest_type(int(ws.id), slug)
+    if result is None:
+        raise ValueError(f"Page not found: {slug}")
+    return result
+
+
 def _tool_suggest_tags(user_id: int, args: dict) -> dict:
     slug = _require(args, "slug")
     ws = _workspace(user_id, args)
@@ -836,6 +845,20 @@ TOOLS: list[dict] = [
         },
     },
     {
+        "name": "suggest_type",
+        "description": (
+            "Candidate page types (Incident, Runbook, Decision, Project, Service) from clues "
+            "in the title, headings and body, each with the clues that produced it. Rules, "
+            "not a trained model: judge the evidence before writing `type:` in the "
+            "frontmatter."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"slug": {"type": "string"}, **_WORKSPACE_PROP},
+            "required": ["slug"],
+        },
+    },
+    {
         "name": "suggest_tags",
         "description": (
             "Candidate tags for a page: TF-IDF terms that are characteristic of it vs "
@@ -909,6 +932,7 @@ TOOL_HANDLERS: dict[str, Callable[[int, dict], dict | list | str]] = {
     "related_pages": _tool_related_pages,
     "suggest_links": _tool_suggest_links,
     "suggest_tags": _tool_suggest_tags,
+    "suggest_type": _tool_suggest_type,
     "summarize_page": _tool_summarize_page,
     "workspace_insights": _tool_workspace_insights,
 }
