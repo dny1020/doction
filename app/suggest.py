@@ -342,6 +342,7 @@ TYPE_CLUES = {
     ),
 }
 TYPE_MIN_SCORE = 5
+TYPE_MIN_MARGIN = 3  # two close candidates mean the clues do not decide: no opinion
 
 
 def suggest_type(workspace_id: int, slug: str) -> dict | None:
@@ -369,10 +370,13 @@ def suggest_type(workspace_id: int, slug: str) -> dict | None:
         if score >= TYPE_MIN_SCORE:
             candidates.append({"type": kind, "score": score, "clues": seen})
     candidates.sort(key=lambda c: c["score"], reverse=True)
+    decided = bool(candidates) and (
+        len(candidates) == 1 or candidates[0]["score"] - candidates[1]["score"] >= TYPE_MIN_MARGIN
+    )
     return {
         "slug": slug,
         "mode": "rules",
-        "type": candidates[0]["type"] if candidates else None,
+        "type": candidates[0]["type"] if decided else None,
         "candidates": candidates[:3],
     }
 

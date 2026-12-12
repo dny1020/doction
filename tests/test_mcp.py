@@ -239,6 +239,18 @@ def test_suggest_type_reads_the_clues_and_shows_them(client):
     assert "incidente" in r["candidates"][0]["clues"]
 
 
+def test_suggest_type_has_no_opinion_when_two_types_are_close(client):
+    token = get_token(client)
+    contenido = (
+        "incidente incidente incidente runbook runbook runbook troubleshooting x3 "
+        + "troubleshooting " * 3
+    )
+    mcp_call(client, token, "create_page", {"title": "Indice", "content": contenido})
+    r = tool_data(mcp_call(client, token, "suggest_type", {"slug": "indice"}))
+    assert r["type"] is None
+    assert {c["type"] for c in r["candidates"]} == {"Incident", "Runbook"}
+
+
 def test_suggest_type_has_no_opinion_without_clues_and_respects_a_declared_type(client):
     token = get_token(client)
     mcp_call(client, token, "create_page", {"title": "Notas", "content": "nada relevante"})
