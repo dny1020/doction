@@ -1682,6 +1682,9 @@ html:not(.sidebar-collapsed) .app-bar > .sidebar-toggle { display: none; }
   font-size: var(--text-base);
   width: 100%;
   margin: var(--space-6) 0;
+  /* A wide table scrolls inside its own box instead of spilling past the column. */
+  display: block;
+  overflow-x: auto;
 }
 /* Rules between rows only: a grid of boxes reads as a spreadsheet, not a document. */
 .prose th, .prose td {
@@ -1925,7 +1928,6 @@ mark, .prose mark { background: var(--accent-soft); color: var(--accent-press); 
     padding: var(--space-6) max(var(--space-4), env(safe-area-inset-right))
       calc(var(--space-12) + env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
   }
-  .prose table { display: block; overflow-x: auto; }
 
   .app-bar {
     display: flex;
@@ -3119,6 +3121,7 @@ html {
   .page-header, pre, table, figure, img, .mermaid, blockquote { break-inside: avoid; }
   h1, h2, h3, h4 { break-after: avoid; }
   pre { white-space: pre-wrap; overflow: visible; }
+  .prose table { display: table; overflow: visible; }
   .prose a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; color: #555; word-break: break-all; }
 }
 
