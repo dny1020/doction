@@ -16,6 +16,7 @@ import { enhanceProse } from '../prose.js'
 import { pagePath, wsPath } from '../routes.js'
 import { clearDraft, readDraft, writeDraft } from '../drafts.js'
 import { useDocumentTitle } from '../useDocumentTitle.js'
+import { completarWikilink, consultaWikilink, sugerencias } from '../wikilinkSuggest.js'
 
 // Split editor: markdown source left, live preview right. `mode` is "new" or "edit".
 export default function Editor({ mode }) {
@@ -214,6 +215,43 @@ export default function Editor({ mode }) {
     setDraft(null)
   }
 
+  // [[ opens a list of pages to link; arrows move, Enter or Tab accept, Escape closes.
+  const [consulta, setConsulta] = useState(null)
+  const [elegida, setElegida] = useState(0)
+  const opciones = useMemo(
+    () => (consulta ? sugerencias(pages, consulta.consulta) : []),
+    [pages, consulta],
+  )
+
+  function onChangeContenido(event) {
+    const { value, selectionStart } = event.target
+    setContent(value)
+    setConsulta(consultaWikilink(value, selectionStart))
+    setElegida(0)
+  }
+
+  function elegirOpcion(pagina) {
+    const el = textareaRef.current
+    const resultado = completarWikilink(content, consulta, el.selectionStart, pagina.slug)
+    setContent(resultado.texto)
+    setConsulta(null)
+    // The caret can only move once React has put the new text in the textarea.
+    setTimeout(() => {
+      el.focus()
+      el.setSelectionRange(resultado.cursor, resultado.cursor)
+    }, 0)
+  }
+
+  function onKeyDownContenido(event) {
+    if (opciones.length === 0) return
+    if (event.key === 'ArrowDown') setElegida((elegida + 1) % opciones.length)
+    else if (event.key === 'ArrowUp') setElegida((elegida - 1 + opciones.length) % opciones.length)
+    else if (event.key === 'Enter' || event.key === 'Tab') elegirOpcion(opciones[elegida])
+    else if (event.key === 'Escape') setConsulta(null)
+    else return
+    event.preventDefault()
+  }
+
   // Reads the caret when the upload lands and updates from the latest text, so whatever
   // was typed while the upload was in flight is kept.
   function insertAtCursor(text) {
@@ -396,11 +434,33 @@ export default function Editor({ mode }) {
           className="field field--bare editor-textarea"
           placeholder={t('write_markdown')}
           value={content}
-          onChange={(e) => setContent(e.target.value)}
+          onChange={onChangeContenido}
+          onKeyDown={onKeyDownContenido}
+          onBlur={() => setConsulta(null)}
           onPaste={onPaste}
           onDragOver={(e) => hasFiles(e) && e.preventDefault()}
           onDrop={onDrop}
         />
+        {opciones.length > 0 && (
+          <ul className="wikilink-suggest" role="listbox" aria-label={t('pages')}>
+            {opciones.map((pagina, i) => (
+              <li
+                key={pagina.slug}
+                role="option"
+                aria-selected={i === elegida}
+                className={i === elegida ? 'active' : undefined}
+                // mousedown, not click: the textarea would lose focus first and close the list.
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  elegirOpcion(pagina)
+                }}
+              >
+                <span>{pagina.title}</span>
+                <span className="meta">{pagina.slug}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {content ? (
           <div
             ref={previewRef}

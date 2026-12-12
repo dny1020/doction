@@ -228,18 +228,20 @@ export default function Sidebar({ ws, pages, pagesReady, pagesError, onReload, o
       )}
 
       <div className="sidebar-foot">
-        <Link className="side-link" to={wsPath(ws, '/reminders')}>
-          <Bell className="lucide" size={15} /> {t('reminders')}
-        </Link>
-        <Link className="side-link" to={wsPath(ws, '/graph')}>
-          <Share2 className="lucide" size={15} /> {t('graph')}
-        </Link>
-        <Link className="side-link" to={wsPath(ws, '/tags')}>
-          <Hash className="lucide" size={15} /> {t('tags')}
-        </Link>
-        <Link className="side-link" to={wsPath(ws, '/health')}>
-          <Activity className="lucide" size={15} /> {t('health')}
-        </Link>
+        <div className="side-links">
+          <Link className="side-link" to={wsPath(ws, '/reminders')}>
+            <Bell className="lucide" size={15} /> {t('reminders')}
+          </Link>
+          <Link className="side-link" to={wsPath(ws, '/graph')}>
+            <Share2 className="lucide" size={15} /> {t('graph')}
+          </Link>
+          <Link className="side-link" to={wsPath(ws, '/tags')}>
+            <Hash className="lucide" size={15} /> {t('tags')}
+          </Link>
+          <Link className="side-link" to={wsPath(ws, '/health')}>
+            <Activity className="lucide" size={15} /> {t('health')}
+          </Link>
+        </div>
         <Link className="new-btn" to={newPagePath(ws)}>
           <Plus className="lucide" size={15} /> {t('new_page')}
         </Link>

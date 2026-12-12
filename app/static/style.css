@@ -438,11 +438,13 @@ a { color: inherit; }
   text-overflow: ellipsis;
 }
 
-.row-name a {
+.row-name a,
+a.row-title {
   color: var(--ink);
   text-decoration: none;
 }
-.row-name a:hover { color: var(--accent); }
+.row-name a:hover,
+a.row-title:hover { color: var(--accent); }
 
 .row-actions {
   display: flex;
@@ -1725,6 +1727,7 @@ mark, .prose mark { background: var(--accent-soft); color: var(--accent-press); 
 .editor-preview-toggle { display: none; }
 
 .editor-split {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0;
@@ -2332,6 +2335,8 @@ kbd {
   background: var(--surface-inset);
   color: var(--ink);
 }
+/* Four destinations in two rows, so the page tree keeps its height. */
+.side-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); }
 
 /* ── Touch and iPhone ─────────────────────────────────────────────────────────── */
 
@@ -3055,6 +3060,34 @@ html {
 .reminder-notes .prose { font-size: var(--text-base); }
 .page-reminders h2 { margin: 0; font-size: var(--text-lg); }
 @media (max-width: 540px) { .reminders-filters { grid-template-columns: 1fr; } .reminder-row .row-actions { width: 100%; } }
+
+/* === Wikilink autocomplete ================================================ */
+.wikilink-suggest {
+  position: absolute;
+  left: var(--space-6);
+  bottom: var(--space-6);
+  z-index: 5;
+  width: min(360px, 90%);
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: 3px 3px 0 var(--border-default);
+}
+.wikilink-suggest li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.wikilink-suggest li.active, .wikilink-suggest li:hover { background: var(--surface-inset); color: var(--ink); }
+.wikilink-suggest .meta { font-family: var(--font-mono); font-size: var(--text-sm); }
 
 /* === Tags page ============================================================ */
 .tag-list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-6); padding: 0; list-style: none; }
