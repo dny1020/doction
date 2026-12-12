@@ -49,8 +49,10 @@ export default function Graph() {
   // The simulation's callbacks outlive a render, so they read the canvas size from a ref.
   const sizeRef = useRef(size)
   sizeRef.current = size
-  // The graph fits itself once per layout; after that pan and zoom are the reader's.
-  const fittedRef = useRef(false)
+  // The graph fits itself once the layout settles and again whenever the canvas is resized,
+  // until the reader pans or zooms; after that the view is theirs.
+  const settledRef = useRef(false)
+  const touchedRef = useRef(false)
 
   const svgRef = useRef(null)
   const simRef = useRef(null)
@@ -119,11 +121,11 @@ export default function Graph() {
 
     simRef.current = sim
 
-    fittedRef.current = false
+    settledRef.current = false
+    touchedRef.current = false
     const fit = () => {
-      if (fittedRef.current) return
-      fittedRef.current = true
-      setView(fitView(nodes, sizeRef.current.w, sizeRef.current.h))
+      settledRef.current = true
+      if (!touchedRef.current) setView(fitView(nodes, sizeRef.current.w, sizeRef.current.h))
     }
 
     // With reduced motion the entrance is not animated: the layout is solved in full
@@ -143,6 +145,12 @@ export default function Graph() {
       sim.stop()
     }
   }, [data])
+
+  useEffect(() => {
+    if (settledRef.current && !touchedRef.current) {
+      setView(fitView(nodesRef.current, size.w, size.h))
+    }
+  }, [size])
 
   // ── Drag and pan ───────────────────────────────────────────────────────────
 
@@ -169,6 +177,7 @@ export default function Graph() {
       movedRef.current = { x: event.clientX, y: event.clientY, moved: false }
       simRef.current?.alphaTarget(0.2).restart()
     } else {
+      touchedRef.current = true
       panRef.current = { px: event.clientX, py: event.clientY, ...view }
     }
   }
@@ -204,6 +213,7 @@ export default function Graph() {
   }
 
   const onWheel = (event) => {
+    touchedRef.current = true
     const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12
     setView((v) => ({ ...v, k: Math.min(4, Math.max(0.25, v.k * factor)) }))
   }
@@ -262,7 +272,10 @@ export default function Graph() {
           <button
             className="btn btn-sm"
             type="button"
-            onClick={() => setView(fitView(nodesRef.current, size.w, size.h))}
+            onClick={() => {
+              touchedRef.current = false
+              setView(fitView(nodesRef.current, size.w, size.h))
+            }}
           >
             {t('graph_fit')}
           </button>
