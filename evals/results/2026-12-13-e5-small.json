@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-13",
+  "corpus": "238 pages, 1243 chunks, 26 queries (semantic only, page = max chunk cosine)",
+  "results": {
+    "all-MiniLM-L6-v2-int8 (previous)": {"mrr": 0.496, "recall_at_1": 0.38, "query_ms_laptop": 7},
+    "multilingual-e5-small-int8": {"mrr": 0.623, "recall_at_1": 0.54, "query_ms_laptop": 9, "pi": {"mrr": 0.627, "recall_at_1": 0.54, "query_ms": 56, "index_s": 1082, "peak_rss_mb": 1070}},
+    "multilingual-e5-base-int8": {"mrr": 0.647, "recall_at_1": 0.50, "pi": {"query_ms": 158, "index_s": 3380, "peak_rss_mb": 1368}},
+    "multilingual-e5-base-fp32": {"mrr": 0.774, "recall_at_1": 0.69, "peak_rss_mb": 2162},
+    "bge-m3-fp32": {"mrr": 0.698, "recall_at_1": 0.58}
+  },
+  "decision": "e5-small int8: best quality that fits the Pi. base int8 loses most of fp32's gain and is 3x slower; base fp32 needs 2.2 GB. Regression: English queries over Spanish content (class E 0.71 -> 0.46)."
+}

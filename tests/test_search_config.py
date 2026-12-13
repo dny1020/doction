@@ -276,7 +276,7 @@ def test_current_model_name_does_not_load_the_model(monkeypatch):
     monkeypatch.setattr(
         embeddings, "_OnnxEmbedder", _exploding_encoder(embeddings._OnnxEmbedder.name)
     )
-    assert embeddings.current_model_name() == "all-MiniLM-L6-v2-int8"
+    assert embeddings.current_model_name() == "multilingual-e5-small-int8"
 
 
 def _exploding_encoder(name: str):

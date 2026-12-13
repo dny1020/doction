@@ -86,10 +86,10 @@ RUN apt-get update -qq \
 
 # The embedding model, baked in so semantic search works offline; pinned by revision and
 # sha256. --retry for transient 429s, but not --retry-all-errors: a 404 must fail now.
-ARG MODEL_REPO=Xenova/all-MiniLM-L6-v2
-ARG MODEL_REV=751bff37182d3f1213fa05d7196b954e230abad9
-ARG MODEL_SHA256=afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1
-ARG TOKENIZER_SHA256=da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0
+ARG MODEL_REPO=Xenova/multilingual-e5-small
+ARG MODEL_REV=761b726dd34fb83930e26aab4e9ac3899aa1fa78
+ARG MODEL_SHA256=f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193
+ARG TOKENIZER_SHA256=0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39
 RUN mkdir -p /app/models \
     && curl -fsSL --retry 5 --retry-delay 5 -o /app/models/model_quantized.onnx \
         "https://huggingface.co/${MODEL_REPO}/resolve/${MODEL_REV}/onnx/model_quantized.onnx" \

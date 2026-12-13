@@ -1,4 +1,4 @@
-"""Local semantic search: ONNX MiniLM embeddings, no cloud services.
+"""Local semantic search: ONNX multilingual-e5 embeddings, no cloud services.
 
 Opt-in via `SEMANTIC_SEARCH=1`; with it off, or with nothing indexed yet, everything
 degrades to Postgres full-text search. The model loads lazily so a Pi with the feature
@@ -22,7 +22,8 @@ from app.models import ChunkVector, SnippetPart
 logger = logging.getLogger(__name__)
 
 EMBED_DIM = 384
-MAX_TOKENS = 256
+MAX_TOKENS = 256  # el reranker
+MAX_TOKENS_EMBED = 512
 # Tie-breaks *which section* of a page is returned, never which page wins: page order is
 # plain cosine, computed separately. Some queries are answered by the heading and not by
 # the body beneath it.
@@ -85,15 +86,18 @@ def _sesion_onnx(ruta: str):
 
 
 class _OnnxEmbedder:
-    """MiniLM int8 over onnxruntime: mean-pooling then L2 normalize."""
+    """multilingual-e5-small int8 over onnxruntime: mean-pooling then L2 normalize.
 
-    name = "all-MiniLM-L6-v2-int8"
+    e5 se entrena con prefijo: `passage: ` en lo indexado, `query: ` en la consulta.
+    """
+
+    name = "multilingual-e5-small-int8"
 
     def __init__(self) -> None:
         from tokenizers import Tokenizer
 
         self._tok = Tokenizer.from_file(TOKENIZER_PATH)
-        self._tok.enable_truncation(max_length=MAX_TOKENS)
+        self._tok.enable_truncation(max_length=MAX_TOKENS_EMBED)
         self._tok.enable_padding()
         self._sess = _sesion_onnx(MODEL_PATH)
         self._inputs = set()
@@ -101,6 +105,12 @@ class _OnnxEmbedder:
             self._inputs.add(model_input.name)
 
     def encode(self, texts: list[str]) -> np.ndarray:
+        return self._codificar(["passage: " + t for t in texts])
+
+    def encode_consulta(self, texts: list[str]) -> np.ndarray:
+        return self._codificar(["query: " + t for t in texts])
+
+    def _codificar(self, texts: list[str]) -> np.ndarray:
         if not texts:
             return np.zeros((0, EMBED_DIM), dtype=np.float32)
         lotes = [texts[i : i + TAMANO_LOTE] for i in range(0, len(texts), TAMANO_LOTE)]
@@ -126,6 +136,9 @@ class _StubEmbedder:
     """Deterministic bag-of-words encoder for tests; no model file needed."""
 
     name = "stub"
+
+    def encode_consulta(self, texts: list[str]) -> np.ndarray:
+        return self.encode(texts)
 
     def encode(self, texts: list[str]) -> np.ndarray:
         out = np.zeros((len(texts), EMBED_DIM), dtype=np.float32)
@@ -327,7 +340,7 @@ def semantic_search(
     if not rows:
         return _fts_results(workspace_id, query, k, tags=tags, allowed_slugs=allowed_slugs)
 
-    qvec = get_embedder().encode([query])[0]
+    qvec = get_embedder().encode_consulta([query])[0]
     mat = np.stack([_from_blob(r.vector) for r in rows])
     scores = mat @ qvec  # cosine; everything is normalized
 
@@ -643,7 +656,7 @@ def _section_candidates(
 
     # The vector work is done once and reused for both decisions. Calling `_hybrid` here
     # would load the vectors and encode the query a second time: 187 ms median, not 12.
-    qvec = get_embedder().encode([query])[0]
+    qvec = get_embedder().encode_consulta([query])[0]
     mat = np.stack([_from_blob(r.vector) for r in rows])
     scores = mat @ qvec
     terms = {word for word in _words(query) if len(word) > 2}

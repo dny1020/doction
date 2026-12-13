@@ -1,6 +1,6 @@
 """Local suggestions without an LLM: wikilinks, tags, duplicates and TextRank summaries.
 
-Everything runs on what already exists: the MiniLM vectors in `page_chunks` and the
+Everything runs on what already exists: the embedding vectors in `page_chunks` and the
 markdown itself. Each function degrades to a text heuristic with semantic search off,
 and says which it used in its `mode` field.
 """

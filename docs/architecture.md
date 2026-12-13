@@ -12,7 +12,7 @@ several deliberately odd choices are what they are.
   curl    ──┤  REST  /api/*                                            ├────┤ (tsvector/GIN), │
   Agent   ──┤  MCP   /api/mcp        git repo (one commit per save)    │    │ tags, links,    │
             │                        embeddings worker (async, opt-in) │    │ chunk vectors   │
-            │                                           MiniLM ONNX    │    └─────────────────┘
+            │                                           e5-small ONNX   │    └─────────────────┘
             └───────────────────────────────────────────────────────────┘
 ```
 
@@ -94,7 +94,7 @@ build that gets ignored.
 
 ## Embeddings, when enabled
 
-- A MiniLM int8 ONNX model, ~23 MB, baked into the image. It loads lazily, so the flag off
+- A multilingual-e5-small int8 ONNX model, ~118 MB, baked into the image. It loads lazily, so the flag off
   costs nothing and the flag on costs nothing until the first query.
 - Vectors live in `page_chunks` as `BYTEA`. Similarity is numpy cosine plus a keyword
   boost. There is no vector extension and no vector database.

@@ -51,7 +51,7 @@ def test_index_counts_absent_when_semantic_is_off(client, monkeypatch):
 class _ExplodingEncoder:
     """Has a name but cannot be built: if the report instantiates it, it fails."""
 
-    name = "all-MiniLM-L6-v2-int8"
+    name = "multilingual-e5-small-int8"
 
     def __init__(self):
         raise AssertionError("el informe no debe construir el encoder ONNX")
@@ -69,7 +69,7 @@ def test_reporting_does_not_load_the_model(client, monkeypatch):
 
     body = _report(client)
     assert body["semantic_search"] is True
-    assert body["embedding_model"] == "all-MiniLM-L6-v2-int8"
+    assert body["embedding_model"] == "multilingual-e5-small-int8"
 
 
 def test_index_counts_track_embedding_progress(client, monkeypatch):

@@ -174,11 +174,11 @@ just uvicorn's — the root logger is configured at import time for that reason.
 ## Capacity and resource use
 
 The reference deployment runs on modest self-hosted hardware (a Raspberry Pi) with the
-app container capped at `768m`, with `SEMANTIC_SEARCH=1` on and the reranker off. That
-limit has room to spare.
+app container capped at `2g`, with `SEMANTIC_SEARCH=1` on and the reranker off.
 
-The two optional models are what move the number. The embedding model is ~23 MB on disk;
-enabling the reranker on top needs roughly 80–100 MB more resident memory, which is the
+The two optional models are what move the number. The embedding model is ~118 MB on disk and
+peaks near 1.1 GB resident while a large batch is being embedded (measured on the Pi), so
+do not cap the container below `2g`; enabling the reranker on top needs roughly 80–100 MB more resident memory, which is the
 figure to budget against a tight container limit.
 
 Both models load **lazily**, on the first query that needs them, not at boot. Sizing a
