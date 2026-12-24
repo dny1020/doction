@@ -14,7 +14,7 @@ container + a Postgres container — no API keys, no SaaS, no LLM inside doction
 > repo; search runs locally; agents talk to it over a standard MCP interface. doction does
 > *retrieval* — the language model lives in your agent, not here.
 
-![doction reading a page: sidebar page tree, table of contents, a mermaid diagram and a SQL block, all rendered client-side from stored markdown](docs/assets/ui.png)
+![doction reading a page: the page tree, the document with a mermaid diagram and a SQL block, and beside it a map of the pages it connects to, coloured by type, with its backlinks](docs/assets/ui.png)
 
 Every save is a git commit, so any page's history is a real diff:
 
