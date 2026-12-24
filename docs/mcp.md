@@ -1,7 +1,7 @@
 # Agents and MCP
 
 doction speaks MCP (Model Context Protocol) natively at `POST /api/mcp`: JSON-RPC 2.0,
-stateless, no SDK. 45 tools over the same data the REST API and the web UI see.
+stateless, no SDK. 52 tools over the same data the REST API and the web UI see.
 
 The division of labour is the important part. **doction retrieves; your agent generates.**
 There is no language model inside doction, so no tool here writes prose — `summarize_page`

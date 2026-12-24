@@ -1,7 +1,7 @@
 /* doction's visual language on MkDocs Material.
    Every value here comes from DESIGN.md / app/static/style.css; this file only maps
    Material's variables onto them. When a value disagrees with DESIGN.md, this file is
-   the defect. Material's root font size is 20px, so sizes are in px to match §3 exactly. */
+   the defect. Material's root font size is 20px, so sizes are in px to match §4 exactly. */
 
 /* ── Fonts: the application's vendored faces, staged into assets/fonts/ by
    scripts/build_docs.py. Latin + Latin-ext, the subsets the app ships. ─────────── */
@@ -15,85 +15,84 @@
 @font-face { font-family: 'JetBrains Mono'; font-weight: 400; font-display: swap; src: url('fonts/jetbrains-mono-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: 'JetBrains Mono'; font-weight: 500; font-display: swap; src: url('fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: 'JetBrains Mono'; font-weight: 500; font-display: swap; src: url('fonts/jetbrains-mono-latin-ext-500-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/source-serif-4-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/source-serif-4-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Serif 4'; font-style: italic; font-weight: 400; font-display: swap; src: url('fonts/source-serif-4-latin-400-italic.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Serif 4'; font-style: italic; font-weight: 400; font-display: swap; src: url('fonts/source-serif-4-latin-ext-400-italic.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/source-serif-4-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/source-serif-4-latin-ext-600-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
-/* ── Tokens (DESIGN.md §2, §8) ─────────────────────────────────────────────────── */
+/* ── Tokens (DESIGN.md §3, §7, §8) ─────────────────────────────────────────────── */
 :root {
   --md-text-font: 'Manrope', system-ui, -apple-system, sans-serif;
   --md-code-font: 'JetBrains Mono', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
-
-  --radius-xs: 2px;
-  --radius-sm: 2px;
-  --radius-md: 3px;
-
-  /* The site is the brand's own workspace: prussian, the app's default tone (§2). */
-  --mark:           oklch(0.88 0.14 95);
-  --on-mark:        oklch(0.22 0.02 258);
-  --shadow-hard:    3px 3px 0 var(--mark);
-  --sheet:          oklch(0.32 0.085 258);
-  --sheet-ink:      oklch(0.96 0.01 258);
-  --sheet-muted:    oklch(0.80 0.035 258);
-  --sheet-line:     oklch(0.96 0.01 258 / 0.16);
-  --sheet-boundary: oklch(0.66 0.04 258);
-  --sheet-hover:    oklch(0.37 0.085 258);
-  --sheet-deep:     oklch(0.27 0.085 258);
-  --sheet-grid:     oklch(0.96 0.01 258 / 0.06);
-  --code-bg:        oklch(0.25 0.064 258);
-  --code-text:      oklch(0.94 0.012 258);
-  --code-muted:     oklch(0.76 0.04 258);
-  --code-string:    oklch(0.88 0.14 95);
-  --code-number:    oklch(0.80 0.09 258);
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-sheet: 16px;
+  --gap: 10px;
+  --font-read: 'Source Serif 4', Charter, 'Iowan Old Style', Georgia, serif;
+  --header: 48px;
 }
 
 [data-md-color-scheme="default"] {
-  --background:     oklch(0.975 0.004 90);
-  --surface:        oklch(0.992 0.003 90);
-  --surface-muted:  oklch(0.950 0.010 95);
-  --surface-inset:  oklch(0.925 0.014 93);
-  --nav-bg:         var(--sheet);
-  --ink:            oklch(0.244 0.027 96);
-  --ink-strong:     oklch(0.190 0.010 100);
-  --ink-muted:      oklch(0.433 0.018 99);
-  --ink-subtle:     oklch(0.490 0.012 97);
-  --ink-on-accent:   oklch(0.982 0.008 92);
-  --accent:          oklch(0.45 0.11 258);
-  --accent-hover:    oklch(0.38 0.10 258);
-  --accent-soft:     oklch(0.935 0.030 258);
-  --accent-ring:     oklch(0.45 0.11 258 / 0.60);
-  --border-subtle:  oklch(0.885 0.007 97);
-  --border-default: oklch(0.620 0.012 97);
-  --danger:         oklch(0.525 0.185 28);
-  --callout-bg:     oklch(0.975 0.030 95);
-  --code-inline-bg:     oklch(0.945 0.020 258);
-  --code-inline-border: oklch(0.900 0.030 258);
+  --background: oklch(0.922 0.014 252);
+  --surface: oklch(0.996 0.001 250);
+  --surface-muted: oklch(0.965 0.007 250);
+  --surface-inset: oklch(0.950 0.010 252);
+  --nav-active: var(--surface);
+  --ink: oklch(0.242 0.030 259);
+  --ink-muted: oklch(0.440 0.035 258);
+  --ink-subtle: oklch(0.464 0.035 258);
+  --ink-on-accent: oklch(0.996 0.001 250);
+  --border-subtle: oklch(0.888 0.017 254);
+  --border-default: oklch(0.590 0.030 256);
+  --accent: oklch(0.467 0.201 268);
+  --accent-hover: oklch(0.400 0.180 268);
+  --accent-soft: oklch(0.935 0.030 268);
+  --type-blue: oklch(0.467 0.201 268);
+  --type-amber: oklch(0.525 0.120 58);
+  --type-violet: oklch(0.497 0.175 305);
+  --warning: oklch(0.525 0.120 58);
+  --mark: oklch(0.920 0.110 95);
+  --callout-bg: oklch(0.965 0.007 250);
+  --code-bg: oklch(0.258 0.046 264);
+  --code-text: oklch(0.930 0.025 264);
+  --code-muted: oklch(0.760 0.035 260);
+  --code-string: oklch(0.850 0.090 182);
+  --code-number: oklch(0.830 0.100 70);
+  --shadow-sheet: 0 1px 2px oklch(0.28 0.05 260 / 0.08), 0 12px 36px oklch(0.28 0.05 260 / 0.10);
+  --shadow-float: 0 4px 16px oklch(0.20 0.012 265 / 0.10);
 }
 
 [data-md-color-scheme="slate"] {
-  --background:     oklch(0.200 0.015 258);
-  --surface:        oklch(0.235 0.020 258);
-  --surface-muted:  oklch(0.255 0.020 258);
-  --surface-inset:  oklch(0.290 0.024 258);
-  --sheet:          oklch(0.17 0.047 258);
-  --sheet-muted:    oklch(0.76 0.035 258);
-  --sheet-boundary: oklch(0.55 0.04 258);
-  --sheet-hover:    oklch(0.23 0.051 258);
-  --sheet-deep:     oklch(0.14 0.043 258);
-  --code-bg:        oklch(0.15 0.043 258);
-  --nav-bg:         var(--sheet);
-  --ink:            oklch(0.920 0.006 255);
-  --ink-strong:     oklch(0.970 0.004 255);
-  --ink-muted:      oklch(0.790 0.007 255);
-  --ink-subtle:     oklch(0.735 0.008 255);
-  --ink-on-accent:   oklch(0.200 0.020 258);
-  --accent:          oklch(0.80 0.09 258);
-  --accent-hover:    oklch(0.86 0.08 258);
-  --accent-soft:     oklch(0.32 0.045 258);
-  --accent-ring:     oklch(0.80 0.09 258 / 0.55);
-  --border-subtle:  oklch(0.320 0.025 258);
-  --border-default: oklch(0.560 0.035 258);
-  --danger:         oklch(0.740 0.150 28);
-  --callout-bg:     oklch(0.270 0.030 90);
-  --code-inline-bg:     oklch(0.300 0.040 258);
-  --code-inline-border: oklch(0.350 0.045 258);
+  --code-text: oklch(0.930 0.025 264);
+  --code-muted: oklch(0.760 0.035 260);
+  --code-string: oklch(0.850 0.090 182);
+  --code-number: oklch(0.830 0.100 70);
+  --background: oklch(0.199 0.027 261);
+  --surface: oklch(0.255 0.032 260);
+  --surface-muted: oklch(0.296 0.037 260);
+  --surface-inset: oklch(0.317 0.043 262);
+  --nav-active: oklch(0.317 0.043 262);
+  --ink: oklch(0.945 0.013 260);
+  --ink-muted: oklch(0.790 0.028 258);
+  --ink-subtle: oklch(0.753 0.031 258);
+  --ink-on-accent: oklch(0.220 0.035 264);
+  --border-subtle: oklch(0.350 0.039 261);
+  --border-default: oklch(0.610 0.040 260);
+  --accent: oklch(0.777 0.113 272);
+  --accent-hover: oklch(0.840 0.080 272);
+  --accent-soft: oklch(0.340 0.070 270);
+  --type-blue: oklch(0.777 0.113 272);
+  --type-amber: oklch(0.806 0.118 70);
+  --type-violet: oklch(0.788 0.119 308);
+  --warning: oklch(0.806 0.118 70);
+  --mark: oklch(0.450 0.080 95);
+  --callout-bg: oklch(0.296 0.037 260);
+  --code-bg: oklch(0.191 0.027 261);
+  --shadow-sheet: none;
+  --shadow-float: 0 4px 16px oklch(0 0 0 / 0.40);
 }
 
 /* ── Material, mapped onto the tokens ──────────────────────────────────────────── */
@@ -105,9 +104,9 @@
   --md-default-fg-color--lighter:  var(--ink-subtle);
   --md-default-fg-color--lightest: var(--border-subtle);
 
-  --md-primary-fg-color:        var(--nav-bg);
+  --md-primary-fg-color:        var(--background);
   --md-primary-fg-color--light: var(--surface-inset);
-  --md-primary-fg-color--dark:  var(--nav-bg);
+  --md-primary-fg-color--dark:  var(--background);
   --md-primary-bg-color:        var(--ink);
   --md-primary-bg-color--light: var(--ink-muted);
 
@@ -117,13 +116,13 @@
 
   --md-typeset-color:   var(--ink);
   --md-typeset-a-color: var(--accent);
-  --md-typeset-mark-color: var(--accent-soft);
+  --md-typeset-mark-color: var(--mark);
   --md-typeset-table-color: var(--border-subtle);
   --md-typeset-table-color--light: var(--surface-muted);
 
   --md-code-bg-color: var(--code-bg);
   --md-code-fg-color: var(--code-text);
-  /* The app's highlight.js roles: strings in the mark, numbers in the accent, comments muted. */
+  /* The app's highlight.js roles: strings, numbers and comments; the rest is plain. */
   --md-code-hl-string-color:      var(--code-string);
   --md-code-hl-number-color:      var(--code-number);
   --md-code-hl-comment-color:     var(--code-muted);
@@ -140,8 +139,8 @@
   --md-admonition-bg-color: var(--surface);
   --md-admonition-fg-color: var(--ink);
 
-  --md-footer-bg-color:       var(--nav-bg);
-  --md-footer-bg-color--dark: var(--nav-bg);
+  --md-footer-bg-color:       var(--background);
+  --md-footer-bg-color--dark: var(--background);
   --md-footer-fg-color:       var(--ink);
   --md-footer-fg-color--light:   var(--ink-muted);
   --md-footer-fg-color--lighter: var(--ink-subtle);
@@ -149,112 +148,88 @@
   --md-shadow-z1: none;
 }
 
-/* ── Chrome ────────────────────────────────────────────────────────────────────── */
-/* The sheet (DESIGN.md §8): the header and the landing hero re-theme by name, as the app's
-   sidebar does, so every rule inside them reads these untouched. */
-.md-header, .md-typeset .dx-hero {
-  --ink:            var(--sheet-ink);
-  --ink-strong:     var(--sheet-ink);
-  --ink-muted:      var(--sheet-muted);
-  --ink-subtle:     var(--sheet-muted);
-  --border-subtle:  var(--sheet-line);
-  --border-default: var(--sheet-boundary);
-  --surface:        var(--sheet-deep);
-  --surface-inset:  var(--sheet-hover);
-  --accent:         var(--mark);
-  --accent-hover:   var(--mark);
-  --ink-on-accent:  var(--on-mark);
-  --md-primary-bg-color:        var(--sheet-ink);
-  --md-primary-bg-color--light: var(--sheet-muted);
-  --md-typeset-color:           var(--sheet-ink);
-  color: var(--ink);
-  background-color: var(--sheet);
-  background-image:
-    linear-gradient(var(--sheet-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--sheet-grid) 1px, transparent 1px);
-  background-size: 16px 16px;
+/* ── Chrome: everything around the document sits on the mist (§6, §10) ─────────── */
+.md-grid { max-width: 1440px; }
+.md-header, .md-header--shadow { box-shadow: none; }
+.md-header__topic:first-child { font-size: 19px; font-weight: 500; letter-spacing: -0.01em; }
+.md-header__button.md-logo { color: var(--accent); }
+/* The app's lucide icons are stroked, not filled. */
+.md-header__button.md-logo svg,
+.md-nav__title .md-nav__button.md-logo svg,
+[data-md-component="palette"] .md-header__button svg { fill: none; stroke: currentColor; }
+
+@media screen and (min-width: 60em) {
+  .md-search__input,
+  .md-search__input:hover {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+  }
+  .md-search__output { border-radius: 0 0 var(--radius-lg) var(--radius-lg); box-shadow: var(--shadow-float); }
 }
-.md-header {
-  border-bottom: 1px solid var(--border-subtle);
-  box-shadow: none;
-}
-/* The brand mark is the mark's yellow on the sheet (DESIGN.md §8). */
-.md-header__button.md-logo { color: var(--mark); }
-.md-footer { border-top: 1px solid var(--border-subtle); }
-.md-header--shadow { box-shadow: none; }
-.md-header__topic:first-child { font-weight: 600; letter-spacing: -0.01em; }
-.md-search__input { background: var(--surface); color: var(--ink); border: 1px solid var(--border-default); border-radius: var(--radius-sm); }
+.md-search__form, .md-search__form:hover { background: none; }
+.md-search__output .md-search__scrollwrap { background: var(--surface); }
+.md-search-result .md-typeset, .md-search-result .md-typeset :is(h1, h2), .md-footer .md-typeset, .md-copyright { font-family: var(--md-text-font); }
+.md-search-result .md-search-result__meta { background: var(--surface-muted); color: var(--ink-muted); }
+.md-search-result .md-typeset code { background: var(--surface-inset); color: var(--ink); }
+.md-search-result .md-typeset mark { background: var(--mark); color: var(--ink); text-decoration: none; }
 .md-search__input::placeholder { color: var(--ink-subtle); }
 
 .md-nav { font-size: 13px; }
-/* "You are here" is the app's mark: a filled row, weight and ink — colour never travels
-   alone. */
-.md-sidebar .md-nav__link { padding: 4px 8px; border-radius: var(--radius-sm); }
-.md-sidebar .md-nav__link:hover { background: var(--surface-inset); }
-.md-sidebar .md-nav__link--active {
-  position: relative;
-  background: var(--surface-inset);
-  color: var(--ink-strong);
+.md-sidebar .md-nav__title { background: none; box-shadow: none; }
+.md-sidebar .md-nav__link { padding: 6px 8px; margin-top: 2px; border-radius: 6px; }
+.md-sidebar .md-nav__link[href]:hover { background: var(--surface-inset); color: var(--ink); }
+.md-sidebar .md-nav__link:focus-visible,
+.md-header :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* "You are here": a filled row, a rule and weight — colour never travels alone (§10). */
+.md-sidebar .md-nav__item .md-nav__link--active {
+  background: var(--nav-active);
+  color: var(--ink);
   font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
 }
-.md-sidebar .md-nav__link--active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 4px;
-  bottom: 4px;
-  width: 3px;
-  background: var(--mark);
+@media screen and (min-width: 76.25em) {
+  .md-nav--primary .md-nav__item--section > .md-nav__link { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+  /* The header already says the name. */
+  .md-nav--primary > .md-nav__title { display: none; }
 }
+@media screen and (max-width: 76.2344em) {
+  .md-nav--primary .md-nav__title[for="__drawer"] { background: var(--background); color: var(--ink); }
+}
+.md-top { background: var(--surface); color: var(--ink-muted); box-shadow: var(--shadow-float); }
 
-/* The document rests on a card, as in the app (DESIGN.md §4). */
-.md-content__inner {
+/* ── The sheet (§7) ────────────────────────────────────────────────────────────── */
+.md-main__inner { margin-top: 0; }
+.md-content__inner,
+.dx-home > * {
   background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 32px 48px;
-  margin-top: 24px;
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-sheet);
 }
-.md-content__inner { position: relative; }
-/* Registration marks on two corners, as on a drawing sheet and the app's page card. */
-.md-content__inner::before, .md-content__inner::after {
-  content: "";
-  display: block;
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  margin: 0;
-  border: 0 solid var(--accent);
-  pointer-events: none;
-}
-.md-content__inner::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
-.md-content__inner::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+/* The padding centres the 42rem document column in its sheet. */
+.md-content__inner { margin: var(--gap) var(--gap) 32px; padding: 40px max(48px, (100% - 672px) / 2) 56px; }
+.md-content__inner::before { display: none; }
 @media screen and (max-width: 44.9375em) {
-  .md-content__inner { padding: 20px 16px; margin: 16px 8px; }
+  .md-content__inner { margin: 0; padding: 24px 20px 40px; border-radius: 0; box-shadow: none; }
 }
 
-/* ── Document (DESIGN.md §3, §5) ───────────────────────────────────────────────── */
-.md-typeset { font-size: 16px; line-height: 1.78; }
-.md-typeset h1 {
+/* ── Document (§4, §13) ────────────────────────────────────────────────────────── */
+.md-typeset { font-family: var(--font-read); font-size: 18px; line-height: 1.65; }
+.md-typeset h1, .md-typeset h2, .md-typeset h3, .md-typeset h4 {
+  font-family: var(--font-read);
   font-weight: 600;
-  font-size: 28px;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
   color: var(--ink);
 }
-.md-typeset h2 {
-  font-weight: 600;
-  font-size: 22px;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-  margin-top: 56px;
+.md-typeset h1 { font-size: 36px; line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 24px; text-wrap: balance; }
+.md-typeset h2 { font-size: 24px; line-height: 1.3; letter-spacing: -0.005em; margin-top: 48px; margin-bottom: 12px; }
+.md-typeset h3 { font-size: 19px; line-height: 1.4; letter-spacing: 0; margin-top: 32px; margin-bottom: 12px; }
+.md-typeset h4 { font-size: 18px; letter-spacing: 0; }
+@media screen and (max-width: 44.9375em) {
+  .md-typeset { font-size: 17px; }
+  .md-typeset h1 { font-size: 28px; }
 }
-.md-typeset h3 {
-  font-weight: 600;
-  font-size: 16px;
-  line-height: 1.45;
-  margin-top: 36px;
-}
+
 .md-typeset a { text-underline-offset: 2px; }
 /* A link in running text is underlined, as the app's `.prose a` is: colour alone does not
    distinguish it from the words around it (WCAG 1.4.1). Buttons are not running text. */
@@ -262,175 +237,177 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
 }
-.md-typeset a:hover { color: var(--accent-hover); text-decoration: underline; }
-.md-typeset a:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+.md-typeset a:hover { color: var(--accent-hover); }
+.md-typeset a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .md-typeset :not(pre) > code {
   font-size: 0.85em;
-  background: var(--code-inline-bg);
-  border: 1px solid var(--code-inline-border);
-  border-radius: var(--radius-xs);
-  color: var(--accent);
+  background: var(--surface-inset);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
   padding: 0.1em 0.35em;
 }
-.md-typeset pre > code {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  line-height: 1.6;
-}
+.md-typeset a > code { color: inherit; }
+.md-typeset pre > code { border-radius: var(--radius-md); font-size: 13px; line-height: 1.6; }
 
+/* Rules between rows only, as in the app; flush with the text around them. */
+.md-typeset__scrollwrap { margin-inline: 0; }
+.md-typeset__table { padding-inline: 0; }
 .md-typeset table:not([class]) {
+  font-family: var(--md-text-font);
   font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
   background: none;
   border: 0;
   border-radius: 0;
   box-shadow: none;
 }
-/* Rules between rows only, as in the app. */
 .md-typeset table:not([class]) th,
 .md-typeset table:not([class]) td { border-top: 0; border-bottom: 1px solid var(--border-subtle); padding: 8px 16px 8px 0; }
 .md-typeset table:not([class]) th {
   background: none;
-  font-family: var(--md-code-font);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--ink-muted);
   border-bottom-color: var(--border-default);
 }
 
-.md-typeset blockquote {
-  border-left: 3px solid var(--mark);
-  background: var(--callout-bg);
-  border-radius: 0;
-  color: var(--ink);
-  padding: 16px 20px;
-}
-
+.md-typeset blockquote,
 .md-typeset .admonition,
 .md-typeset details {
-  border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--mark);
-  border-radius: var(--radius-sm);
+  border: 0;
+  border-left: 3px solid var(--warning);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--callout-bg);
   box-shadow: none;
-  font-size: 16px;
+  color: var(--ink);
+  font-size: inherit;
 }
+.md-typeset blockquote { padding: 12px 20px; }
 
-/* ── Buttons: the app's .btn / .btn-primary ────────────────────────────────────── */
+/* ── Buttons: the app's .btn / .btn-primary (§11) ──────────────────────────────── */
 .md-typeset .md-button {
+  font-family: var(--md-text-font);
   font-size: 14px;
   font-weight: 500;
-  padding: 0 12px;
-  line-height: 30px;
+  line-height: 34px;
+  padding: 0 14px;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--ink);
-  text-decoration: none;
-}
-.md-typeset .md-button:hover,
-.md-typeset .md-button:focus {
-  background: var(--surface-inset);
-  border-color: var(--border-default);
-  color: var(--ink);
-  text-decoration: none;
-}
-.md-typeset .md-button--primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink-on-accent);
-  box-shadow: var(--shadow-hard);
-}
-/* As in the app: hover lifts the button off the sheet, a press pushes it in. */
-.md-typeset .md-button--primary {
-  transition: color 120ms, background-color 120ms, border-color 120ms, transform 120ms, box-shadow 120ms;
-}
-@media (hover: hover) {
-  .md-typeset .md-button--primary:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--mark); }
-}
-.md-typeset .md-button--primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--mark); }
-.md-typeset .md-button--primary:hover,
-.md-typeset .md-button--primary:focus {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  color: var(--ink-on-accent);
-}
-
-/* ── Grid cards: a line, not a shadow (DESIGN.md §6) ───────────────────────────── */
-.md-typeset .grid.cards > ul > li,
-.md-typeset .grid > .card {
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: none;
-}
-.md-typeset .grid.cards > ul > li:hover,
-.md-typeset .grid > .card:hover {
-  border-color: var(--border-default);
-  box-shadow: none;
-}
-.md-typeset .grid.cards > ul > li > hr { border-color: var(--border-subtle); margin: 8px 0; }
-.md-typeset .grid.cards strong { font-weight: 600; }
-
-/* ── Landing ───────────────────────────────────────────────────────────────────── */
-.md-typeset .dx-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 32px;
-  align-items: center;
-  margin: -32px -48px 48px;
-  padding: 48px;
-}
-.md-typeset .dx-hero-text { min-width: 0; }
-/* Drawn from the stylesheet: a CSS url resolves next to this file, wherever the page sits. */
-.md-typeset .dx-hero-figure {
-  width: 100%;
-  aspect-ratio: 360 / 230;
-  background: url('architecture.svg') center / contain no-repeat;
-}
-.md-typeset .dx-hero h1 {
-  font-size: 52px;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.035em;
-  margin: 0 0 16px;
   color: var(--ink);
 }
-/* On the sheet the hero's buttons trace its lines, and the primary takes the mark. */
-.md-typeset .dx-hero .md-button { background: transparent; color: var(--ink); }
-.md-typeset .dx-hero .md-button:hover { background: var(--surface-inset); color: var(--ink); }
-.md-typeset .dx-hero .md-button--primary,
-.md-typeset .dx-hero .md-button--primary:hover { background: var(--mark); border-color: var(--mark); color: var(--on-mark); box-shadow: 3px 3px 0 var(--sheet-line); }
-.md-typeset .dx-lead {
-  font-size: 18px;
-  line-height: 1.6;
-  color: var(--ink-muted);
-  max-width: 36em;
+.md-typeset .md-button:hover,
+.md-typeset .md-button:focus { background: var(--surface-inset); border-color: var(--border-default); color: var(--ink); }
+.md-typeset .md-button--primary { background: var(--accent); border-color: var(--accent); color: var(--ink-on-accent); }
+.md-typeset .md-button--primary:hover,
+.md-typeset .md-button--primary:focus { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--ink-on-accent); }
+@media (pointer: coarse) {
+  .md-typeset .md-button { line-height: 42px; }
 }
-.md-typeset .dx-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+
+.md-typeset .dx-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.md-typeset .dx-actions p { display: contents; }
 .md-typeset .dx-actions .md-button { margin: 0; }
-.md-typeset .dx-eyebrow {
-  font-family: var(--md-code-font);
+.md-typeset .dx-meta { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 24px; font-family: var(--md-text-font); font-size: 13px; color: var(--ink-muted); }
+
+/* ── Landing: read like any doction page, beside the map of what it links to (§14) ─ */
+.md-content__inner:has(> .dx-home) { padding: 0; background: none; box-shadow: none; }
+.md-content__inner > .dx-home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-rows: auto 1fr;
+  gap: var(--gap);
+}
+.dx-hero, .dx-body { min-width: 0; padding: 48px max(48px, (100% - 672px) / 2); }
+.md-typeset .dx-hero h1 { font-size: 52px; line-height: 1.05; margin-bottom: 12px; }
+.md-typeset .dx-hero .headerlink { display: none; }
+.md-typeset .dx-lead { font-size: 19px; line-height: 1.6; margin-block: 0; }
+.md-typeset .dx-body > h2:first-child { margin-top: 0; }
+
+.dx-map {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
+  position: sticky;
+  top: calc(var(--header) + var(--gap));
+  overflow: hidden;
+  font-family: var(--md-text-font);
+}
+.dx-map svg { display: block; width: 100%; max-height: 420px; background: var(--surface-muted); }
+.md-typeset .dx-map-note { padding: 16px 20px 20px; font-size: 13px; line-height: 1.45; color: var(--ink-muted); }
+.md-typeset .dx-map-note p { margin: 0 0 12px; }
+.md-typeset .dx-map-note ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+/* Two elements more than Material's own list margins. */
+.md-typeset .dx-map .dx-map-note li { display: flex; align-items: center; gap: 6px; margin: 0; }
+.dx-map-note li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
+
+.dx-map [data-tone="blue"]   { --tone: var(--type-blue); }
+.dx-map [data-tone="amber"]  { --tone: var(--type-amber); }
+.dx-map [data-tone="violet"] { --tone: var(--type-violet); }
+
+.dx-edge { fill: none; stroke: var(--border-default); stroke-width: 1.3; stroke-opacity: 0.55; pointer-events: none; transition: stroke-opacity 120ms; }
+/* Each node carries a second copy of its edge, drawn only while it is in hand. */
+.dx-map .dx-edge--on { stroke: var(--accent); stroke-opacity: 0; }
+.dx-node { transition: opacity 120ms; }
+.dx-node circle { fill: var(--tone, var(--accent)); }
+.dx-node .dx-hit { fill: transparent; }
+.dx-node text {
   font-size: 12px;
-  color: var(--mark);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 500;
+  text-anchor: middle;
+  fill: var(--ink);
+  stroke: var(--surface-muted);
+  stroke-width: 4px;
+  paint-order: stroke;
 }
+.dx-node--self text { font-weight: 600; }
+/* The node in hand keeps its colour and lights its edge; the rest step back. */
+.dx-map svg:has(a:is(:hover, :focus-visible)) .dx-edge { stroke-opacity: 0.2; }
+.dx-map svg:has(a:is(:hover, :focus-visible)) a:not(:hover, :focus-visible) { opacity: 0.35; }
+.dx-map svg a:is(:hover, :focus-visible) .dx-edge--on { stroke-opacity: 1; }
+/* The link's box spans its edge, so the ring goes on the node, as in the app's graph. */
+.md-typeset .dx-map a:focus-visible { outline: none; }
+.dx-map a:focus-visible circle:not(.dx-hit) { stroke: var(--ink); stroke-width: 3; }
 
+/* What it does: ruled rows, not cards (§12). */
+.md-typeset .dx-rows > ul { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--border-subtle); }
+.md-typeset .dx-rows > ul > li {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 4px 24px;
+  margin: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.md-typeset .dx-rows p { margin: 0; font-size: 16px; line-height: 1.55; }
+.md-typeset .dx-rows p:first-child { font-family: var(--md-text-font); font-size: 14px; line-height: 25px; }
+.md-typeset .dx-rows strong { font-weight: 600; }
+
+.dx-figure { margin-block: 20px; padding: 20px; border-radius: var(--radius-lg); background: var(--surface-muted); }
+.dx-figure svg { display: block; width: 100%; }
+.dx-figure text { font-family: var(--md-text-font); font-size: 14px; font-weight: 500; text-anchor: middle; fill: var(--ink); }
+.dx-figure .dx-route { font-family: var(--md-code-font); font-size: 12px; font-weight: 400; fill: var(--ink-muted); stroke: var(--surface-muted); stroke-width: 6px; paint-order: stroke; }
+.dx-box { fill: var(--surface); stroke: var(--border-default); }
+.dx-box--self { fill: var(--accent); stroke: var(--accent); }
+.dx-figure .dx-box-self { fill: var(--ink-on-accent); font-weight: 600; }
+
+@media screen and (max-width: 76.2344em) {
+  .md-content__inner > .dx-home { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .dx-map { grid-column: auto; grid-row: auto; position: static; }
+}
 @media screen and (max-width: 44.9375em) {
-  .md-typeset .dx-hero { grid-template-columns: minmax(0, 1fr); margin: -20px -16px 32px; padding: 32px 16px; }
-  .md-typeset .dx-hero h1 { font-size: 36px; line-height: 1.15; }
-  .md-typeset .dx-lead { font-size: 16px; }
-}
-
-/* The theme toggle uses the app's lucide icons, which are stroked, not filled. */
-[data-md-component="palette"] .md-header__button svg {
-  fill: none;
-  stroke: currentColor;
+  .md-content__inner:has(> .dx-home) { margin: var(--gap) 0; }
+  .dx-hero, .dx-body { padding: 32px 20px; }
+  .md-typeset .dx-hero h1 { font-size: 36px; }
+  .md-typeset .dx-lead { font-size: 17px; }
+  .md-typeset .dx-rows > ul > li { grid-template-columns: minmax(0, 1fr); }
+  .dx-figure { padding: 12px; }
+  .dx-figure text { font-size: 22px; }
+  .dx-figure .dx-route { font-size: 19px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .md-typeset .md-button--primary { transition: none; }
+  .dx-edge, .dx-node { transition: none; }
 }

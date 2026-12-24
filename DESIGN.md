@@ -1,6 +1,6 @@
 # Visual system
 
-**Status: implemented in the application.** The documentation site still uses the previous system.
+**Status: implemented in the application and on the documentation site** (`docs/assets/doction.css`).
 
 ---
 
@@ -339,6 +339,9 @@ The map panel holds the map, the contents, "Referenced by" and "Related".
 **Signing in.** The same composition as inside: the form directly on the mist, no card, and a
 sheet with a fixed drawing of the page types in their colours. The serif line is the `h1`.
 Under 820px the drawing is a band above the form, without labels.
+
+**The documentation site.** Same mist, sheet and voices. Its landing is read like any page: the
+document beside a map of the pages it links to, here with real links. Features are ruled rows.
 
 **Editing.** A sticky bar holds the title input, Import, Cancel, Save (primary). Below it,
 source (`--surface-inset`, mono 14/1.6) and preview (the reading styles) side by side from

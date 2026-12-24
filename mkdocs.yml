@@ -15,7 +15,8 @@ theme:
   custom_dir: docs/overrides
   # No Google Fonts: the app's vendored faces are declared in docs/assets/doction.css.
   font: false
-  logo: docs/assets/logo.svg
+  icon:
+    logo: lucide/terminal
   favicon: docs/assets/favicon.svg
   # `custom` makes Material emit no colours of its own; doction.css maps them to the app's tokens.
   palette:

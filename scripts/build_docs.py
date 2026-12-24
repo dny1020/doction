@@ -14,7 +14,7 @@ import subprocess
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 STAGE = ROOT / "build" / "docs"
@@ -130,9 +130,11 @@ def check_site() -> int:
         for url in scan.loads:
             if is_remote(url, own_host):
                 failures.append(f"{name}: loads {url} from another host")
-        # Absolute own-host links are outside what MkDocs validates.
+        # Absolute own-host links and links in raw HTML are outside what MkDocs validates.
+        page_url = f"{site_url}{name}"
         for url in scan.links:
-            if urlsplit(url).netloc == own_host and not site_path(url).is_file():
+            target = urljoin(page_url, url)
+            if urlsplit(target).netloc == own_host and not site_path(target).is_file():
                 failures.append(f"{name}: links to {url}, which the site does not have")
 
     sheets = sorted(SITE.rglob("*.css"))
