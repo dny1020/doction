@@ -67,6 +67,8 @@ _EN: dict[str, str] = {
     "health_days_behind": "days behind",
     "health_duplicates": "Near-duplicates",
     "health_duplicates_desc": "Pairs of pages that say almost the same thing: merge them.",
+    "health_metadata": "Unreadable metadata",
+    "health_metadata_desc": "The top block is not valid YAML; only its simple lines are read.",
     "health_central": "Most central",
     "health_central_desc": "The pages the rest of the workspace leans on most.",
     "referenced_by": "Referenced by",
@@ -330,6 +332,8 @@ _ES: dict[str, str] = {
     "health_days_behind": "días de retraso",
     "health_duplicates": "Casi duplicadas",
     "health_duplicates_desc": "Pares de páginas que dicen casi lo mismo; considera fusionarlas.",
+    "health_metadata": "Metadatos ilegibles",
+    "health_metadata_desc": "El bloque inicial no es YAML válido: solo se leen sus líneas simples.",
     "health_central": "Más centrales",
     "health_central_desc": "Las páginas en las que más se apoya el resto del workspace.",
     "referenced_by": "Referenciada por",
@@ -695,6 +699,7 @@ _EN.update(
         "connection_target": "Target page (slug)",
         "connection_evidence": "Evidence",
         "connection_no_evidence": "No evidence was recorded.",
+        "connection_evidence_missing": "The page cited as evidence was deleted.",
         "connection_reference": "Code or source reference (optional)",
         "connection_superseded": (
             "A newer document supersedes this one. Review its successor "
@@ -752,6 +757,7 @@ _ES.update(
         "connection_target": "Página destino (slug)",
         "connection_evidence": "Evidencia",
         "connection_no_evidence": "No se registró evidencia.",
+        "connection_evidence_missing": "Se borró la página citada como evidencia.",
         "connection_reference": "Referencia al código o fuente (opcional)",
         "connection_superseded": (
             "Un documento posterior sustituye a este. Consulta su sucesor "

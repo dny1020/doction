@@ -1,15 +1,14 @@
 """Markdown as an API: frontmatter, tags, wikilinks and chunking.
 
-Dependency-free and pure — the structure comes out of the markdown itself. Indexing
-lives in app.db.
+Pure: the structure comes out of the markdown itself. Indexing lives in app.db.
 """
 
-import json
 import re
 
+from app.frontmatter import parse as parse_frontmatter
+from app.frontmatter import split as _split_frontmatter
 from app.models import Chunk
 
-_FRONTMATTER_RE = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*\n?", re.DOTALL)
 _FENCE_RE = re.compile(r"```.*?```", re.DOTALL)
 _INLINE_CODE_RE = re.compile(r"`[^`]*`")
 _TAG_RE = re.compile(r"(?:^|\s)#([A-Za-z][\w-]*)")
@@ -30,44 +29,6 @@ def strip_code(text: str) -> str:
     return _INLINE_CODE_RE.sub(" ", text)
 
 
-def _parse_scalar_or_list(value: str):
-    value = value.strip()
-    if value.startswith('"'):
-        try:
-            decoded = json.loads(value)
-            if isinstance(decoded, str):
-                return decoded
-        except ValueError:
-            pass
-    if value.startswith("[") and value.endswith("]"):
-        inner = value[1:-1]
-        return [v.strip().strip("\"'") for v in inner.split(",") if v.strip()]
-    return value.strip("\"'")
-
-
-def parse_frontmatter(content: str) -> tuple[dict, str]:
-    """Split a leading YAML-lite block off the body, returning (meta, body).
-
-    Scalars and inline lists (`tags: [a, b]`) only. With no frontmatter the body comes
-    back untouched.
-    """
-    if not content:
-        return {}, content
-    match = _FRONTMATTER_RE.match(content)
-    if not match:
-        return {}, content
-    meta: dict = {}
-    for line in match.group(1).splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#") or ":" not in line:
-            continue
-        key, _, raw = line.partition(":")
-        key = key.strip().lower()
-        if key:
-            meta[key] = _parse_scalar_or_list(raw)
-    return meta, content[match.end() :]
-
-
 def extract_tags(content: str) -> list[str]:
     """Normalized tags from frontmatter `tags:` and inline `#tags`, ignoring code."""
     meta, body = parse_frontmatter(content)
@@ -75,7 +36,7 @@ def extract_tags(content: str) -> list[str]:
 
     fm_tags = meta.get("tags")
     if isinstance(fm_tags, list):
-        found.extend(fm_tags)
+        found.extend([t for t in fm_tags if isinstance(t, str)])
     elif isinstance(fm_tags, str) and fm_tags:
         found.extend(fm_tags.split(","))
 
@@ -146,6 +107,18 @@ def derive_title(content: str, *, max_len: int = 80) -> str:
         if line:
             return line[:max_len].rstrip()
     return UNTITLED
+
+
+# OKF names for states doction already has, so both vocabularies filter the same way.
+_STATUS_ALIASES = {"stable": "active", "deprecated": "archived"}
+
+
+def normalize_status(value) -> str:
+    """The page state used by filters; no status means active."""
+    if not isinstance(value, str) or not value.strip():
+        return "active" if not value else "unknown"
+    status = value.strip().lower()
+    return _STATUS_ALIASES.get(status, status)
 
 
 def page_type(content: str) -> str | None:
@@ -395,11 +368,3 @@ def upsert_section(
             return front + f"{head}\n\n{section}\n{tail}".rstrip("\n") + "\n"
 
     return front + page_body.rstrip("\n") + f"\n\n{section}"
-
-
-def _split_frontmatter(content: str) -> tuple[str, str]:
-    """(frontmatter block verbatim, rest); the block is empty when there is none."""
-    match = _FRONTMATTER_RE.match(content)
-    if not match:
-        return "", content
-    return match.group(0), content[match.end() :]

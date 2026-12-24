@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from fastapi import HTTPException
 
-from app import access, db, embeddings, graph_contract, knowledge_graph, meta
+from app import access, db, embeddings, frontmatter, graph_contract, knowledge_graph, meta
 
 TYPES = {
     "Project",
@@ -220,21 +220,14 @@ def set_metadata(user_id, args):
             raise ValueError("Knowledge properties must be single-line strings")
         if key.endswith("_at") or key in {"valid_from", "valid_until"}:
             datetime.fromisoformat(value)
-    front, body = meta.parse_frontmatter(page.content)
+    front, _ = meta.parse_frontmatter(page.content)
     front.update(properties)
     if front.get("valid_from") and front.get("valid_until"):
         if datetime.fromisoformat(front["valid_from"]) > datetime.fromisoformat(
             front["valid_until"]
         ):
             raise ValueError("valid_until precedes valid_from")
-    # Preserve unrelated frontmatter byte-for-byte, including fields unknown to this feature.
-    raw_front, _ = meta._split_frontmatter(page.content)
-    lines = raw_front.splitlines()[1:-1] if raw_front else []
-    lines = [line for line in lines if line.partition(":")[0].strip().lower() not in properties]
-    lines += [
-        f"{key}: {json.dumps(value, ensure_ascii=False)}" for key, value in properties.items()
-    ]
-    content = "---\n" + "\n".join(lines) + "\n---\n" + body
+    content = frontmatter.set_properties(page.content, properties)
     db.update_page(
         user_id,
         int(ws.id),
@@ -345,7 +338,7 @@ def eligible_slugs(workspace_id, args, neighborhood=None):
         if args.get("type") and str(front.get("type", "")).casefold() != args["type"].casefold():
             continue
         status = args.get("status")
-        if status and front.get("status", "active") != status:
+        if status and meta.normalize_status(front.get("status")) != meta.normalize_status(status):
             continue
         if at and (
             front.get("valid_from")
@@ -449,7 +442,7 @@ def knowledge_history(user_id, args):
     limit = bounded(args.get("limit"), 20, 100)
     with db.connect() as conn:
         rows = conn.execute(
-            "SELECT revision, title, content AS markdown, actor, recorded_at "
+            "SELECT revision, title, content AS markdown, actor, actor_kind, recorded_at "
             "FROM knowledge_revisions WHERE page_id = %s ORDER BY revision DESC "
             "LIMIT %s OFFSET %s",
             (page.id, limit + 1, offset),

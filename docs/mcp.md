@@ -184,7 +184,8 @@ requiring agents to rewrite existing pages. REST clients can call the same opera
 
 Types are `Project`, `Service`, `Runbook`, `Incident`, `Decision`, `Conversation`, `Person`,
 `Event`, `Task`, `Concept` and `Research`. Existing custom frontmatter types remain readable.
-Statuses are `active`, `draft`, `superseded` and `archived`. Additional supported properties are
+Statuses are `active`, `draft`, `superseded` and `archived`. Pages that use the Open Knowledge
+Format names are filtered as their equivalents: `stable` as `active`, `deprecated` as `archived`. Additional supported properties are
 `source`, `source_revision`, `external_id`, `observed_at`, `valid_from`, `valid_until` and
 `reviewed_at`. Date properties accept ISO dates or timestamps. Unknown frontmatter fields
 are retained when metadata is edited.

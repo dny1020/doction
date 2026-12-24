@@ -17,6 +17,7 @@ dependencies = [
     "tokenizers>=0.21",
     "numpy>=2.1",
     "firecrawl-anydoc>=0.2.5",
+    "pyyaml>=6.0",
 ]
 
 [dependency-groups]

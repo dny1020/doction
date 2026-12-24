@@ -179,7 +179,8 @@ review before another save.
 The graph offers reference/typed filters, a page-centred neighbourhood, direction arrows for typed
 edges and a keyboard-accessible text list. The default graph keeps both origins. Ordinary reference
 edges retain their existing REST fields; typed edges add `origin`, `kind`, `id`, `evidence` and
-`provenance`. The catalogue supplies labels. Evidence and inaccessible neighbours are filtered
+`provenance`, plus `evidence_missing: true` when the page cited as evidence was deleted. The
+catalogue supplies labels. Evidence and inaccessible neighbours are filtered
 before rendering or traversal. Agents can use the same graph through
 [`get_knowledge_subgraph`](mcp.md#connected-knowledge).
 

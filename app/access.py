@@ -20,6 +20,9 @@ class Policy(BaseModel):
 
 policy: ContextVar[dict | None] = ContextVar("token_policy", default=None)
 actor: ContextVar[str | None] = ContextVar("token_actor", default=None)
+# "human" for a browser session, "process" for any bearer credential: a JWT does not say who
+# holds it. "unknown" outside a request.
+actor_kind: ContextVar[str] = ContextVar("actor_kind", default="unknown")
 
 
 def allowed(workspace: str, action: str, slug: str | None = None) -> bool:

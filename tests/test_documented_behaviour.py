@@ -111,15 +111,15 @@ def test_accents_fold_in_both_directions(client):
     )
 
 
-# ── The metadata block is not YAML (docs/writing-pages.md) ───────────────────
+# ── The metadata block (docs/writing-pages.md) ───────────────────────────────
 
 BLOCK_LIST = "---\ntags:\n  - kamailio\n  - sip\n---\n\nbody\n"
 INLINE_LIST = "---\ntags: [kamailio, sip]\n---\n\nbody\n"
 
 
-def test_a_block_list_of_tags_is_silently_ignored():
-    assert meta.extract_tags(BLOCK_LIST) == [], (
-        f"a block list now yields tags; {TAGS_DOC} says it is silently ignored"
+def test_a_block_list_of_tags_takes_effect():
+    assert meta.extract_tags(BLOCK_LIST) == ["kamailio", "sip"], (
+        f"a block list stopped working; {TAGS_DOC} documents it"
     )
 
 
@@ -129,13 +129,9 @@ def test_an_inline_list_of_tags_takes_effect():
     )
 
 
-def test_the_unparsed_block_stays_in_the_body():
-    """Lines the parser did not understand are left where they are, and stay searchable."""
-    parsed, body = meta.parse_frontmatter(BLOCK_LIST)
-    assert parsed.get("tags") == ""
-    assert "- kamailio" not in body, (
-        "the block's own lines are consumed as frontmatter, not left in the body"
-    )
+def test_an_unquoted_hash_starts_a_comment():
+    parsed, _ = meta.parse_frontmatter('---\na: Issue #12\nb: "Issue #12"\n---\nx')
+    assert parsed == {"a": "Issue", "b": "Issue #12"}, f"{TAGS_DOC} tells people to quote it"
 
 
 def test_a_tag_must_start_with_a_letter():

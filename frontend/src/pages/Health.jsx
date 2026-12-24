@@ -29,11 +29,13 @@ export default function Health() {
 
   const duplicados = datos.duplicates?.pairs || []
   const desfasadas = datos.stale || []
+  const ilegibles = datos.invalid_metadata || []
   const sinHallazgos =
     datos.broken_links.length === 0 &&
     datos.orphans.length === 0 &&
     duplicados.length === 0 &&
-    desfasadas.length === 0
+    desfasadas.length === 0 &&
+    ilegibles.length === 0
 
   return (
     <div className="settings">
@@ -109,6 +111,18 @@ export default function Health() {
                 </Link>
               </div>
               <span className="meta">{Math.round(d.score * 100)} %</span>
+            </li>
+          ))}
+        </Seccion>
+      )}
+
+      {ilegibles.length > 0 && (
+        <Seccion titulo={t('health_metadata')} ayuda={t('health_metadata_desc')}>
+          {ilegibles.map((p) => (
+            <li className="row" key={p.slug}>
+              <Link className="row-title" to={pagePath(ws, p.slug)}>
+                {p.title}
+              </Link>
             </li>
           ))}
         </Seccion>

@@ -157,6 +157,11 @@ export default function KnowledgeConnections({ ws, slug, pages }) {
             <details>
               <summary>{t('connection_evidence')}</summary>
               <p>{edge.evidence || t('connection_no_evidence')}</p>
+              {edge.evidence_missing && (
+                <p role="note" className="connection-warning">
+                  {t('connection_evidence_missing')}
+                </p>
+              )}
               {edge.provenance?.revision && (
                 <p className="meta">
                   {t('revision')} {edge.provenance.revision}

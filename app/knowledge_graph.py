@@ -38,6 +38,7 @@ def snapshot(workspace_id):
             p["status"] = str(
                 json.loads(p.pop("frontmatter_json") or "{}").get("status") or "active"
             )
+        live_ids = {p["id"] for p in pages}
         pages = [p for p in pages if access.allowed(ws["slug"], "read", p["slug"])]
         by_id = {p["id"]: p for p in pages}
         links = conn.execute(
@@ -50,6 +51,11 @@ def snapshot(workspace_id):
             "ORDER BY r.id",
             (workspace_id, workspace_id),
         ).fetchall()
+        deleted = conn.execute(
+            "SELECT id,slug FROM pages WHERE workspace_id=%s AND deleted_at IS NOT NULL",
+            (workspace_id,),
+        ).fetchall()
+    deleted_slugs = {p["id"]: p["slug"] for p in deleted}
     edges = []
     for link in links:
         if link["src_page_id"] not in by_id:
@@ -73,12 +79,21 @@ def snapshot(workspace_id):
         )
     for row in typed:
         prov = json.loads(row["provenance_json"])
-        if prov.get("page_id") is not None:
-            evidence_page = by_id.get(prov["page_id"])
-            if evidence_page is None:
-                continue
+        # Set by an import whose evidence page was already gone.
+        evidence_missing = bool(prov.pop("evidence_missing", False))
+        evidence_id = prov.get("page_id")
+        if evidence_id in by_id:
             if "page" in prov:
-                prov["page"] = evidence_page["slug"]
+                prov["page"] = by_id[evidence_id]["slug"]
+        elif evidence_id in live_ids:
+            continue  # it exists, but this token may not know about it
+        elif evidence_id is not None:
+            evidence_missing = True
+        if evidence_missing:
+            slug = deleted_slugs.get(evidence_id) or prov.get("page")
+            # An unidentified page cannot be checked, so only unrestricted readers see it.
+            if not access.allowed(ws["slug"], "read", slug):
+                continue
         if row["source_id"] not in by_id or row["target_id"] not in by_id:
             continue
         edges.append(
@@ -89,6 +104,7 @@ def snapshot(workspace_id):
                 "origin": "typed",
                 "broken": False,
                 "provenance": prov,
+                "evidence_missing": evidence_missing,
             }
         )
         edges[-1].pop("provenance_json")

@@ -14,7 +14,7 @@ from psycopg import Connection
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import ConnectionPool
 
-from app import access, graph_contract, meta
+from app import access, frontmatter, graph_contract, meta
 from app.avatar import normalize_color
 from app.models import (
     ApiToken,
@@ -270,6 +270,12 @@ SCHEMA_STATEMENTS: list[LiteralString] = [
         revision BIGINT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL,
         actor TEXT NOT NULL, recorded_at TEXT NOT NULL, PRIMARY KEY (page_id, revision)
     )""",
+    (
+        "ALTER TABLE knowledge_revisions ADD COLUMN IF NOT EXISTS actor_kind "
+        "TEXT NOT NULL DEFAULT 'unknown'"
+    ),
+    # NULL on revisions written before the column; it can be computed from their content.
+    "ALTER TABLE knowledge_revisions ADD COLUMN IF NOT EXISTS content_hash TEXT",
     """INSERT INTO knowledge_revisions (page_id, revision, title, content, actor, recorded_at)
         SELECT id, revision, title, content, 'legacy:user:' || COALESCE(updated_by, user_id)::text,
                updated_at FROM pages WHERE COALESCE(updated_by, user_id) IS NOT NULL
@@ -285,6 +291,7 @@ SCHEMA_STATEMENTS: list[LiteralString] = [
         frontmatter_json TEXT NOT NULL DEFAULT '{}'
     )
     """,
+    "ALTER TABLE page_meta ADD COLUMN IF NOT EXISTS parser TEXT NOT NULL DEFAULT ''",
     """
     CREATE TABLE IF NOT EXISTS page_tags (
         id      BIGSERIAL PRIMARY KEY,
@@ -501,19 +508,42 @@ def _ensure_member_owners(conn) -> None:
     )
 
 
-def _index_page_meta(conn, page_id: int, workspace_id: int, content: str) -> None:
-    """Rebuild a page's frontmatter, tags and links. Idempotent per page_id."""
+def _index_frontmatter(conn, page_id: int, content: str) -> None:
+    """Rebuild a page's stored metadata and tags. Idempotent per page_id."""
     fm, _ = meta.parse_frontmatter(content)
     conn.execute("DELETE FROM page_meta WHERE page_id = %s", (page_id,))
     conn.execute(
-        "INSERT INTO page_meta (page_id, type, frontmatter_json) VALUES (%s, %s, %s)",
-        (page_id, meta.page_type(content), json.dumps(fm, ensure_ascii=False)),
+        "INSERT INTO page_meta (page_id, type, frontmatter_json, parser) VALUES (%s, %s, %s, %s)",
+        (
+            page_id,
+            meta.page_type(content),
+            json.dumps(fm, ensure_ascii=False),
+            frontmatter.PARSER_ID,
+        ),
     )
 
     conn.execute("DELETE FROM page_tags WHERE page_id = %s", (page_id,))
     tags = [(page_id, tag) for tag in meta.extract_tags(content)]
     if tags:
         conn.cursor().executemany("INSERT INTO page_tags (page_id, tag) VALUES (%s, %s)", tags)
+
+
+def _reindex_stale_frontmatter(conn) -> None:
+    """Re-read pages indexed by another parser. Content, links and vectors stay as they are."""
+    rows = conn.execute(
+        "SELECT p.id, p.content FROM pages p LEFT JOIN page_meta m ON m.page_id = p.id "
+        "WHERE m.parser IS DISTINCT FROM %s",
+        (frontmatter.PARSER_ID,),
+    ).fetchall()
+    for row in rows:
+        _index_frontmatter(conn, int(row["id"]), row["content"])
+    if rows:
+        logger.info("metadata re-read on %d pages: parser changed", len(rows))
+
+
+def _index_page_meta(conn, page_id: int, workspace_id: int, content: str) -> None:
+    """Rebuild a page's frontmatter, tags and links. Idempotent per page_id."""
+    _index_frontmatter(conn, page_id, content)
 
     conn.execute("DELETE FROM page_links WHERE src_page_id = %s", (page_id,))
     seen: set[str] = set()
@@ -542,9 +572,6 @@ def _index_page_meta(conn, page_id: int, workspace_id: int, content: str) -> Non
             """,
             edges,
         )
-
-    # Content changed: mark for re-embedding by the async worker.
-    conn.execute("UPDATE pages SET embed_dirty = 1 WHERE id = %s", (page_id,))
 
 
 # Accent folding before stemming. unaccent() is STABLE, so a generated column rejects it;
@@ -647,6 +674,7 @@ def init_db() -> None:
         _converge_search_vectors(conn, force=mapping_changed)
         _ensure_default_workspaces(conn)
         _ensure_member_owners(conn)
+        _reindex_stale_frontmatter(conn)
 
 
 # A cost ceiling, not the ReDoS fix (that is meta.py's linear pattern). Here, not in the
@@ -2301,10 +2329,25 @@ def token_access(token_hash: str) -> tuple[str, dict | None] | None:
         return f"token:{row['id']}", json.loads(row["policy_json"]) if row["policy_json"] else None
 
 
+def _content_hash(content: str) -> str:
+    """Identifies the body's text: metadata, line endings and trailing spaces do not count."""
+    _, body = frontmatter.split(content)
+    lines = [line.rstrip() for line in body.splitlines()]
+    return hashlib.sha256("\n".join(lines).strip().encode()).hexdigest()
+
+
 def _record_revision(conn, page_id, user_id):
+    page = conn.execute("SELECT content FROM pages WHERE id = %s", (page_id,)).fetchone()
     conn.execute(
-        "INSERT INTO knowledge_revisions (page_id, revision, title, content, actor, recorded_at) "
-        "SELECT id, revision, title, content, %s, %s FROM pages WHERE id = %s "
+        "INSERT INTO knowledge_revisions "
+        "(page_id, revision, title, content, actor, recorded_at, actor_kind, content_hash) "
+        "SELECT id, revision, title, content, %s, %s, %s, %s FROM pages WHERE id = %s "
         "ON CONFLICT DO NOTHING",
-        (access.actor.get() or f"user:{user_id}", _now(), page_id),
+        (
+            access.actor.get() or f"user:{user_id}",
+            _now(),
+            access.actor_kind.get(),
+            _content_hash(page["content"]),
+            page_id,
+        ),
     )

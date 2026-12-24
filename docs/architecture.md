@@ -56,7 +56,14 @@ That is what lets a change to the text-search configuration reach an existing da
 with no manual SQL. It also makes rollback safe in both directions: an older image
 compares the same way and converges the column *back* on its own.
 
-The cost is honest: it is one table rewrite on the first boot after such a change. At
+Page metadata converges the same way. Each `page_meta` row records the parser that wrote it, and
+boot re-reads the pages whose parser is not the current one. Their content, links and vectors are
+left alone.
+
+Each content revision also records `actor_kind` (`human` for a browser session, `process` for any
+bearer credential, `unknown` for revisions older than the field) and a hash of the body's text.
+
+The cost of a search change is honest: it is one table rewrite on the first boot after such a change. At
 wiki scale that is instant.
 
 ## Search
@@ -66,12 +73,12 @@ Three modes on `GET /api/search?mode=`:
 - **`keyword`** (the default) — Postgres full-text search over the generated `tsvector`
   column, ranked with `ts_rank`. Always available.
 - **`semantic`** — cosine similarity over chunk embeddings, opt-in.
-- **`hybrid`** — full-text hits first, then semantic hits above a score floor, deduped by
-  slug.
+- **`hybrid`** — both lists fused by rank (reciprocal rank fusion), with the semantic one
+  weighted higher and cut at a score floor.
 
 **The sidebar uses `hybrid`, and the choice matters.** Semantic search alone lets an exact
 term lose to a page that is merely about the same topic — you type a hostname and get an
-essay. Putting lexical hits first fixes that without giving up conceptual recall.
+essay. Letting both lists vote fixes that without giving up conceptual recall.
 
 **MCP's `search_knowledge` stays unfiltered on purpose.** A human wants the best answer at the top; an
 agent wants the whole ranked list so it can decide. Truncating for an agent throws away
@@ -130,7 +137,7 @@ which is a third-party renderer, needed exactly that bridging.
 
 | Feature | How |
 | --- | --- |
-| Link suggestions | TF-IDF similarity against the workspace corpus |
+| Link suggestions | cosine over page vectors, or titles mentioned in the text with semantic search off |
 | Tag suggestions | TF-IDF, no vectors needed |
 | Near-duplicate detection | cosine over chunk vectors |
 | Summaries | TextRank — **extractive**, it selects existing sentences and never writes new text |

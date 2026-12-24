@@ -212,6 +212,7 @@ dependencies = [
     { name = "psycopg-pool" },
     { name = "pyjwt" },
     { name = "python-multipart" },
+    { name = "pyyaml" },
     { name = "tokenizers" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -237,6 +238,7 @@ requires-dist = [
     { name = "psycopg-pool", specifier = ">=3.2" },
     { name = "pyjwt", specifier = ">=2.8" },
     { name = "python-multipart", specifier = ">=0.0.18" },
+    { name = "pyyaml", specifier = ">=6.0" },
     { name = "tokenizers", specifier = ">=0.21" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34" },
 ]

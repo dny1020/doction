@@ -13,7 +13,7 @@ from datetime import datetime
 
 import numpy as np
 
-from app import db, embeddings, graph, meta
+from app import db, embeddings, frontmatter, graph, meta
 from app.models import ChunkVector
 
 logger = logging.getLogger(__name__)
@@ -435,6 +435,11 @@ def workspace_insights(workspace_id: int) -> dict:
     """Workspace health: wikilink graph structure, plus duplicates and topic clusters."""
     insights = graph.link_insights(workspace_id)
     insights["stale"] = stale_pages(workspace_id)
+    insights["invalid_metadata"] = [
+        {"slug": p.slug, "title": p.title}
+        for p in db.workspace_pages(workspace_id)
+        if not frontmatter.is_valid(p.content)
+    ]
     insights["duplicates"] = find_duplicates(workspace_id)
     if embeddings.semantic_enabled():
         insights["clusters"] = _topic_clusters(workspace_id)

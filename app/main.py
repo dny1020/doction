@@ -1490,12 +1490,15 @@ async def attach_user(request: Request, call_next):
     token_ver: int | None = None
     token_policy = None
     token_actor = None
+    actor_kind = "unknown"
     session_claims = _decode_token(request.cookies.get("session") or "")
     if session_claims is not None and not request.headers.get("authorization"):
         user_id, token_ver = session_claims
+        actor_kind = "human"
     else:
         auth = request.headers.get("authorization", "")
         if auth.lower().startswith("bearer "):
+            actor_kind = "process"
             bearer = auth[7:].strip()
             if bearer.startswith(TOKEN_PREFIX):
                 user_id = db.resolve_api_token(hash_api_token(bearer))
@@ -1552,6 +1555,7 @@ async def attach_user(request: Request, call_next):
 
     policy_reset = access.policy.set(token_policy)
     actor_reset = access.actor.set(token_actor)
+    kind_reset = access.actor_kind.set(actor_kind)
     try:
         if token_policy is not None and request.url.path.startswith("/api/"):
             from app.knowledge import authorize_rest
@@ -1563,6 +1567,7 @@ async def attach_user(request: Request, call_next):
     finally:
         access.policy.reset(policy_reset)
         access.actor.reset(actor_reset)
+        access.actor_kind.reset(kind_reset)
 
     workspace = getattr(request.state, "workspace", None)
     if workspace is not None and request.cookies.get("workspace") != workspace.slug:

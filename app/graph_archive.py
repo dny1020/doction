@@ -97,9 +97,9 @@ def export_workspace(workspace_id):
                     continue
                 prov = json.loads(row["provenance_json"])
                 if prov.get("page_id") is not None and prov["page_id"] not in ids:
-                    raise ValueError(
-                        "An evidence page was deleted; correct its provenance before export"
-                    )
+                    # Its page and revision do not travel; the quoted evidence still does.
+                    prov = {k: v for k, v in prov.items() if k not in ("page_id", "revision")}
+                    prov["evidence_missing"] = True
                 edge = {
                     k: row[k]
                     for k in ("source_id", "target_id", "kind", "evidence", "actor", "created_at")
@@ -221,10 +221,16 @@ def validate_archive(raw):
                             "revision",
                             "section",
                             "reference",
+                            "evidence_missing",
                         }:
                             raise ValueError("Invalid provenance fields")
+                        missing = e.provenance.get("evidence_missing", False)
+                        if missing not in (True, False) or (missing and "page_id" in e.provenance):
+                            raise ValueError("Invalid provenance fields")
                         evidence = pages.get(e.provenance.get("page_id"))
-                        if evidence is None or e.provenance.get("revision") not in {
+                        if missing:
+                            pass
+                        elif evidence is None or e.provenance.get("revision") not in {
                             r["revision"] for r in evidence.revisions
                         }:
                             raise ValueError("Evidence outside archive or missing revision")
@@ -340,7 +346,7 @@ def import_workspace(user_id, name, raw):
         for is_proposal, collection in [(False, manifest.relations), (True, manifest.proposals)]:
             for e in collection:
                 prov = dict(e.provenance)
-                if prov:
+                if "page_id" in prov:
                     prov["page_id"] = ids[prov["page_id"]]
                 values = (
                     ids[e.source_id],

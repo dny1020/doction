@@ -398,6 +398,7 @@ class Insights(_Out):
     hubs: list[Hub]
     authorities: list[Authority]
     broken_links: list[BrokenLink]
+    invalid_metadata: list[PageRef]
     stale: list[StalePage]
     duplicates: Duplicates
     clusters: Clusters
@@ -428,6 +429,7 @@ class GraphEdge(_Out):
     kind: str = "references"
     evidence: str = ""
     provenance: dict = Field(default_factory=dict)
+    evidence_missing: bool = False
     source: str
     target: str
     broken: bool

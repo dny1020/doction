@@ -258,6 +258,8 @@ before a single reconstruction transaction, and identities are remapped to the n
 It never merges into or overwrites an existing workspace. Invalid manifests, duplicate or
 unexpected paths, broken internal references and hierarchy cycles return 400. Compressed and
 expanded input are each limited to 64 MiB, 5,000 pages and 20,000 relationships of each kind.
+If a page cited as evidence has been deleted, the relation is exported with its text and an
+`evidence_missing` mark instead of the page and revision.
 Restricted PATs cannot import or export workspaces. Workspace settings offers the same import.
 
 The new knowledge operations below use `POST /api/knowledge/{operation}` with the MCP

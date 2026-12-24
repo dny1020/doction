@@ -128,27 +128,30 @@ tags: [kamailio, sip]
 The body starts here.
 ```
 
-**This block is not YAML.** It is a small dependency-free parser, and it understands exactly two
-shapes: `key: value`, and an inline list `key: [a, b]`. That distinction is the single most
-common way to lose a tag without being told, so it is worth stating as a measurement:
+The block is YAML, so lists can be written inline or one item per line, and values can be nested:
 
 ```
----                           ---
-tags:                         tags: [kamailio, sip]
-  - kamailio                  ---
+---
+tags:
+  - kamailio
   - sip
----                           → tags: kamailio, sip        ✓
-
-→ tags: (none)    ✗
+sources:
+  - id: rfc3261
+    resource: https://www.rfc-editor.org/rfc/rfc3261
+---
 ```
 
-The block-list form is valid YAML and is silently ignored. Nothing warns, the save succeeds, and
-the page ends up with no tags. If you are used to Jekyll, Hugo or Obsidian, this is the one place
-doction will surprise you, and the fix is to write the list inline.
+Four details worth knowing:
 
-A second consequence of the same parse: the lines that were not understood stay where they are.
-`GET /api/pages/{slug}/raw` on a page with a block list shows the block exactly as written, list
-items included.
+- Only the keys in the first column describe the page. A `title` inside a `sources` entry is that
+  source's title.
+- Values are kept as the text you wrote: `no` stays `no` and `010` stays `010`.
+- In YAML, ` #` starts a comment. Quote a value that contains one: `title: "Issue #12"`.
+- YAML aliases (`*name`) are not supported.
+
+If the block is not valid YAML (`title: a: b` is the usual case), the page still saves. Its
+simple `key: value` lines are read, the rest is ignored, and the page is listed under
+**Unreadable metadata** in the workspace's Health page.
 
 The block is part of the page content. It is stored with the page and it is indexed for search,
 so a word that appears only in the metadata block is still findable.

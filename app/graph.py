@@ -159,7 +159,7 @@ def workspace_graph(workspace_id: int, *, limit: int = GRAPH_NODE_LIMIT) -> dict
                 if k in {"source", "target", "broken"}
                 or (
                     e["origin"] == "typed"
-                    and k in {"id", "origin", "kind", "evidence", "provenance"}
+                    and k in {"id", "origin", "kind", "evidence", "provenance", "evidence_missing"}
                 )
             }
             for e in data["edges"]
