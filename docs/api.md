@@ -308,8 +308,9 @@ the summary before importing.
 - `verified` in a bundle is a claim by its author: it shows as declared and gives no trust tier.
 - Relations travel between doction servers through `x-doction-relations`. The revision they cite
   does not, and is marked with `evidence_missing`.
-- Markdown links between pages are kept but not yet followed by the app or
-  its graph.
+- Markdown links between imported pages open in the app and count as references in the graph and in
+  backlinks. A link to a file that is not a page shows its text only. A page created in doction
+  has no path in the bundle, so link from it with `[[wikilinks]]`.
 - Files whose name starts with a dot are ignored. Paths that leave the bundle, symbolic links, repeated
   paths and YAML aliases are errors. Code in a bundle is never run.
 

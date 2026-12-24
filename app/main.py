@@ -969,6 +969,7 @@ def api_page_view(request: Request, slug: str):
             {"filename": o["filename"], "sha256": o["sha256"], "imported_at": o["imported_at"]}
             for o in db.page_origins(int(page.id or 0))
         ],
+        "links": db.bundle_links(int(page.id or 0), page.content),
         "graph_context": graph_contract.read_context(wid, page),
         "slug": page.slug,
         "title": page.title,

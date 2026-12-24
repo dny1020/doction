@@ -230,3 +230,51 @@ describe('wikilinks', () => {
     expect(html).not.toContain('<a')
   })
 })
+
+describe('enlaces de un bundle importado', () => {
+  const env = { ws: 'acme', links: { '../a b.md': 'a', 'ñ.md': 'n', 'check.py': null } }
+
+  it('abre la página a la que lleva la ruta', () => {
+    const html = renderMarkdown('[uno](<../a b.md>) y [dos](ñ.md)', env)
+    expect(html).toContain('href="/app/w/acme/p/a"')
+    expect(html).toContain('href="/app/w/acme/p/n"')
+  })
+
+  it('deja sin destino lo que no es una página y no toca los demás', () => {
+    const html = renderMarkdown('[código](check.py) y [web](https://e.com/check.py)', env)
+    expect(html).toContain('<a class="wikilink wikilink--missing">código</a>')
+    expect(html).toContain('href="https://e.com/check.py"')
+  })
+})
+
+describe('notas al pie', () => {
+  it('numera por orden de lectura y las lista al final', () => {
+    const html = renderMarkdown('Uno[^b] dos[^a] tres[^b].\n\n[^a]: Nota *A*\n[^b]: Nota B\n\nFin')
+    expect(html.match(/class="footnote-ref"/g)).toHaveLength(3)
+    expect(html).toContain('title="Nota B">1</a>')
+    const lista = html.slice(html.indexOf('<ol class="footnotes">'))
+    expect(lista.indexOf('Nota B')).toBeLessThan(lista.indexOf('Nota <em>A</em>'))
+    expect(html.indexOf('Fin')).toBeLessThan(html.indexOf('<ol class="footnotes">'))
+  })
+
+  it('no pierde texto: referencia sin nota, nota sin cita y varios párrafos', () => {
+    const html = renderMarkdown('Falta[^x] y `[^y]`\n\n[^y]: Uno\nsigue\n\n    Otro párrafo\n\nFin')
+    expect(html).toContain('Falta[^x]')
+    expect(html).toContain('<code>[^y]</code>')
+    expect(html).toMatch(/<li>\s*<p>Uno\s+sigue<\/p>\s*<p>Otro párrafo<\/p>/)
+    expect(html).toContain('<p>Fin</p>')
+  })
+
+  it('admite notas que se citan entre sí sin entrar en un bucle', () => {
+    const html = renderMarkdown('Va[^a]\n\n[^a]: ver[^b]\n[^b]: ver[^a]')
+    expect(html.match(/<li>/g)).toHaveLength(2)
+  })
+
+  it('escapa el texto de la nota', () => {
+    const html = renderMarkdown('x[^a]\n\n[^a]: "><img src=x onerror=alert(1)>')
+    const caja = document.createElement('div')
+    caja.innerHTML = html
+    expect(caja.querySelectorAll('img')).toHaveLength(1)
+    expect(caja.querySelector('[onerror]')).toBeNull()
+  })
+})

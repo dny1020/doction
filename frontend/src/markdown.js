@@ -193,6 +193,148 @@ function wikilinkPlugin(instance) {
 }
 md.use(wikilinkPlugin)
 
+// ── Links between files of an imported bundle ────────────────────────────────
+// `[text](../other.md)` counts from the file's folder, which only the server knows: it
+// sends where each target leads. One that leads to no page keeps its text and no href.
+function bundleLinksPlugin(instance) {
+  instance.core.ruler.push('doction_bundle_links', (state) => {
+    if (!state.env.ws || !state.env.links) return
+    const links = new Map()
+    for (const [target, slug] of Object.entries(state.env.links)) {
+      links.set(instance.normalizeLink(target), slug)
+    }
+    for (const block of state.tokens) {
+      for (const token of block.children || []) {
+        const href = token.type === 'link_open' && token.attrGet('href')
+        if (!href || !links.has(href)) continue
+        const slug = links.get(href)
+        token.attrs = slug
+          ? [
+              ['href', APP_BASE + pagePath(state.env.ws, encodeURIComponent(slug))],
+              ['class', 'wikilink'],
+            ]
+          : [['class', 'wikilink wikilink--missing']]
+      }
+    }
+  })
+}
+
+// ── Footnotes ────────────────────────────────────────────────────────────────
+// `[^id]` and `[^id]: text`. Numbered in reading order and listed at the end; a definition
+// nobody cites is listed too, so no text disappears from the page.
+const NOTE = /^\[\^([^\]\s]{1,100})\]:[ \t]*(.*)$/
+
+function footnotesPlugin(instance) {
+  function lineAt(state, line) {
+    return state.src.slice(state.bMarks[line] + state.tShift[line], state.eMarks[line])
+  }
+
+  instance.block.ruler.before(
+    'reference',
+    'doction_footnote',
+    (state, startLine, endLine, silent) => {
+      if (!state.env.notes || state.sCount[startLine] - state.blkIndent >= 4) return false
+      const match = NOTE.exec(lineAt(state, startLine))
+      if (!match) return false
+      if (silent) return true
+      const paragraphs = [match[2]]
+      let line = startLine + 1
+      while (line < endLine) {
+        if (state.isEmpty(line)) {
+          // Another paragraph of the same note has to be indented.
+          if (line + 1 >= endLine || state.isEmpty(line + 1)) break
+          if (state.sCount[line + 1] - state.blkIndent < 4) break
+          paragraphs.push('')
+        } else {
+          const text = lineAt(state, line)
+          if (NOTE.test(text)) break
+          paragraphs[paragraphs.length - 1] += '\n' + text
+        }
+        line += 1
+      }
+      if (!state.env.notes.has(match[1])) {
+        const texts = paragraphs.map((text) => text.trim()).filter(Boolean)
+        state.env.notes.set(match[1], { texts, number: 0 })
+      }
+      state.line = line
+      return true
+    },
+    { alt: ['paragraph'] },
+  )
+
+  instance.inline.ruler.before('link', 'doction_footnote_ref', (state, silent) => {
+    if (!state.src.startsWith('[^', state.pos)) return false
+    const end = state.src.indexOf(']', state.pos)
+    const note = end === -1 ? null : state.env.notes?.get(state.src.slice(state.pos + 2, end))
+    if (!note) return false
+    if (!silent) {
+      if (!note.number) note.number = state.env.cited.push(note)
+      state.push('sup_open', 'sup', 1)
+      state.push('link_open', 'a', 1).attrs = [
+        ['href', '#note-' + note.number],
+        ['class', 'footnote-ref'],
+        ['title', note.texts.join(' ')],
+      ]
+      state.push('text', '', 0).content = String(note.number)
+      state.push('link_close', 'a', -1)
+      state.push('sup_close', 'sup', -1)
+    }
+    state.pos = end + 1
+    return true
+  })
+
+  instance.core.ruler.after('inline', 'doction_footnotes', (state) => {
+    if (!state.env.notes?.size) return
+    const { notes, cited } = state.env
+    function push(type, tag, nesting) {
+      const token = new state.Token(type, tag, nesting)
+      token.block = true
+      state.tokens.push(token)
+      return token
+    }
+    function pushNote(note) {
+      push('list_item_open', 'li', 1)
+      for (const text of note.texts) {
+        push('paragraph_open', 'p', 1)
+        const inline = push('inline', '', 0)
+        inline.content = text
+        inline.children = []
+        instance.inline.parse(text, instance, state.env, inline.children)
+        push('paragraph_close', 'p', -1)
+      }
+      push('list_item_close', 'li', -1)
+    }
+
+    push('ordered_list_open', 'ol', 1).attrs = [['class', 'footnotes']]
+    // A note can cite another one, so the list grows while it is being written.
+    for (let i = 0; i < cited.length; i++) pushNote(cited[i])
+    for (const note of notes.values()) {
+      if (note.number) continue
+      note.number = cited.push(note)
+      pushNote(note)
+    }
+    push('ordered_list_close', 'ol', -1)
+  })
+}
+md.use(footnotesPlugin)
+md.use(bundleLinksPlugin)
+
+// Goes to the note of a clicked reference. The sanitizer strips ids, so `#note-1` alone
+// leads nowhere. Returns whether the click was on one.
+export function followFootnote(event) {
+  const link = event.target.closest?.('a.footnote-ref')
+  if (!link) return false
+  event.preventDefault()
+  const notes = event.currentTarget.querySelectorAll('ol.footnotes > li')
+  const note = notes[Number(link.textContent) - 1]
+  if (note) {
+    note.tabIndex = -1
+    note.scrollIntoView({ block: 'center' })
+    note.focus({ preventScroll: true })
+  }
+  return true
+}
+
 // ── Table alignment ──────────────────────────────────────────────────────────
 // The sanitizer strips inline `style` (a page must not paint over the UI), so markdown-it's
 // alignment is translated to a class.
@@ -220,14 +362,17 @@ function stripFrontmatter(text) {
 }
 
 // `env` carries what a rule needs and the markdown does not have: the document's
-// workspace and the slugs that exist in it.
+// workspace, the slugs that exist in it and, for an imported page, where its links lead.
 export function renderMarkdown(text, env = {}) {
-  return DOMPurify.sanitize(md.render(stripFrontmatter(text || ''), env), {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR,
-    ALLOWED_URI_REGEXP: ALLOWED_URI,
-    // A <script> or <style> body goes with its tag: keeping it would turn the code into
-    // a loose paragraph in the middle of the document.
-    FORBID_CONTENTS: ['script', 'style', 'template'],
-  })
+  return DOMPurify.sanitize(
+    md.render(stripFrontmatter(text || ''), { ...env, notes: new Map(), cited: [] }),
+    {
+      ALLOWED_TAGS,
+      ALLOWED_ATTR,
+      ALLOWED_URI_REGEXP: ALLOWED_URI,
+      // A <script> or <style> body goes with its tag: keeping it would turn the code into
+      // a loose paragraph in the middle of the document.
+      FORBID_CONTENTS: ['script', 'style', 'template'],
+    },
+  )
 }

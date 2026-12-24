@@ -576,6 +576,31 @@ def _reindex_stale_frontmatter(conn) -> None:
         logger.info("metadata re-read on %d pages: parser changed", len(rows))
 
 
+def _bundle_links(conn, page_id: int, content: str) -> dict[str, str | None]:
+    """Markdown links of a page imported from an OKF bundle, and the page each one opens.
+
+    None when it leads to a file that is not a page. Empty for any other page.
+    """
+    row = conn.execute(
+        "SELECT workspace_id, path FROM okf_files WHERE page_id = %s", (page_id,)
+    ).fetchone()
+    if row is None:
+        return {}
+    links = meta.extract_paths(content, row["path"])
+    rows = conn.execute(
+        "SELECT f.path, p.slug FROM okf_files f JOIN pages p ON p.id = f.page_id "
+        "WHERE f.workspace_id = %s AND p.deleted_at IS NULL AND f.path = ANY(%s)",
+        (row["workspace_id"], list(links.values())),
+    ).fetchall()
+    slugs = {r["path"]: r["slug"] for r in rows}
+    return {target: slugs.get(path) for target, path in links.items()}
+
+
+def bundle_links(page_id: int, content: str) -> dict[str, str | None]:
+    with connect() as conn:
+        return _bundle_links(conn, page_id, content)
+
+
 def _index_page_meta(conn, page_id: int, workspace_id: int, content: str) -> None:
     """Rebuild a page's frontmatter, tags and links. Idempotent per page_id."""
     _index_frontmatter(conn, page_id, content)
@@ -583,7 +608,8 @@ def _index_page_meta(conn, page_id: int, workspace_id: int, content: str) -> Non
     conn.execute("DELETE FROM page_links WHERE src_page_id = %s", (page_id,))
     seen: set[str] = set()
     edges: list[tuple[int, str, int, int, str, int, str]] = []
-    for target in meta.extract_links(content):
+    imported = [slug for slug in _bundle_links(conn, page_id, content).values() if slug]
+    for target in [*meta.extract_links(content), *imported]:
         dst = slugify(target)
         if dst not in seen:
             seen.add(dst)
@@ -1969,7 +1995,7 @@ def extract_pages(
 
 
 def backlinks(workspace_id: int, slug: str) -> list[PageRef]:
-    """Pages linking to `slug` through a [[slug]] wikilink."""
+    """Pages linking to `slug`."""
     with connect() as conn:
         rows = conn.execute(
             """
@@ -1994,7 +2020,7 @@ def mentions(workspace_id: int, slug: str) -> list[Mention]:
     with connect() as conn:
         rows = conn.execute(
             """
-            SELECT DISTINCT p.slug, p.title, p.content
+            SELECT DISTINCT p.id, p.slug, p.title, p.content
             FROM page_links l
             JOIN pages p ON p.id = l.src_page_id
             LEFT JOIN pages dst ON dst.id = l.dst_page_id
@@ -2010,6 +2036,10 @@ def mentions(workspace_id: int, slug: str) -> list[Mention]:
         # The link may be written against the current slug or one a rename left behind;
         # when neither matches, the mention is still true and only the sentence is lost.
         found = meta.mention_context(row["content"] or "", slug)
+        if found is None:
+            for target, destination in bundle_links(row["id"], row["content"]).items():
+                if destination == slug and found is None:
+                    found = meta.path_link_context(row["content"], target)
         context: list[SnippetPart] = []
         if found:
             before, label, after = found

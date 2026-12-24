@@ -259,6 +259,8 @@ class PageView(_Out):
     revision: int
     trust: Trust
     origins: list[Origin]
+    # Markdown links of a page imported from OKF: target as written, and the page it opens.
+    links: dict[str, str | None]
     graph_context: dict
     slug: str
     title: str

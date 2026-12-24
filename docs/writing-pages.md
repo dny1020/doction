@@ -87,6 +87,13 @@ page content is 1,048,586 bytes, over the 1,048,576-byte limit
 The limit is enforced in the storage layer rather than at the HTTP edge, so it applies equally to
 the REST API and to an agent writing through MCP.
 
+## Footnotes
+
+`[^rfc]` in the text and `[^rfc]: RFC 3261, section 8` on its own line make a footnote. Notes are
+numbered in reading order and listed at the end of the page. When the label is the `id` of an entry
+in the page's `sources`, agents can also tell which source backs each sentence, through
+[`get_provenance`](mcp.md).
+
 ## Tags
 
 A page can carry tags two ways: inline in the text, or in a metadata block at the top. Both are

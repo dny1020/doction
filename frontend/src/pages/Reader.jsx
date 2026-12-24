@@ -342,7 +342,7 @@ export default function Reader() {
 
       <article className="page">
         {content.trim() ? (
-          <Markdown ref={proseRef} text={content} ws={ws} slugs={slugSet} />
+          <Markdown ref={proseRef} text={content} ws={ws} slugs={slugSet} links={view.links} />
         ) : (
           <div className="prose" ref={proseRef}>
             <p className="muted">{t('empty_page')}</p>

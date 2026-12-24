@@ -138,3 +138,24 @@ def test_a_tag_at_the_start_of_a_line_is_not_a_heading():
 def test_an_empty_page_produces_no_chunks():
     assert meta.chunk_markdown("") == []
     assert meta.chunk_markdown("---\ntype: note\n---\n") == []
+
+
+def test_markdown_paths_resolve_from_the_folder_of_the_file():
+    texto = (
+        "[a](b.md) [c](../d%20e.md#x) [f](/g/h.md) ![i](<j.png>) [k](https://e.com/l.md)\n"
+        "[m](../../fuera.md) [n](#ancla) [o](mailto:x@y.z) `[p](q.md)`\n\n[r]: s.md\n[^t]: u.md\n"
+    )
+    assert meta.extract_paths(texto, "x/y.md") == {
+        "b.md": "x/b.md",
+        "../d%20e.md#x": "d e.md",
+        "/g/h.md": "g/h.md",
+        "j.png": "x/j.png",
+        "s.md": "x/s.md",
+    }
+
+
+def test_path_link_context_is_the_sentence_around_it():
+    texto = "Antes. Mira [los pedidos](o.md) aquí. Después."
+    assert meta.path_link_context(texto, "o.md") == ("Mira ", "los pedidos", " aquí.")
+    assert meta.path_link_context(texto, "nada.md") is None
+    assert meta.path_link_context("Ver [`o.md`](o.md)", "o.md") == ("Ver ", "o.md", "")

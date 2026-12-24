@@ -244,3 +244,28 @@ def test_restricted_tokens_cannot_import(client, jwt):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r.status_code == 403
+
+
+def test_links_between_imported_pages_open_and_count_as_references(client, jwt):
+    _importar(client, _zip(ARCHIVOS))
+    vista = client.get("/api/pages/tables-orders/view?ws=acme").json()
+    assert vista["links"] == {"customers.md": "tables-customers"}
+    destino = client.get("/api/pages/tables-customers/view?ws=acme").json()
+    assert [b["slug"] for b in destino["backlinks"]] == ["tables-orders"]
+    partes = destino["backlinks"][0]["context"]
+    assert [p["text"] for p in partes if p["match"]] == ["clientes"]
+    grafo = client.get("/api/graph?ws=acme").json()
+    assert {"tables-orders", "tables-customers"} <= {n["slug"] for n in grafo["nodes"]}
+
+    client.post("/api/pages/tables-customers/rename?ws=acme", json={"slug": "clientes"})
+    vista = client.get("/api/pages/tables-orders/view?ws=acme").json()
+    assert vista["links"] == {"customers.md": "clientes"}
+    assert _exportar(client, "acme")["tables/orders.md"] == PEDIDOS
+    client.delete("/api/pages/clientes?ws=acme")
+    vista = client.get("/api/pages/tables-orders/view?ws=acme").json()
+    assert vista["links"] == {"customers.md": None}
+
+
+def test_native_pages_do_not_resolve_file_links(client, jwt):
+    slug = client.post("/api/pages", json={"title": "N", "content": "[a](b.md)"}).json()["slug"]
+    assert client.get(f"/api/pages/{slug}/view").json()["links"] == {}

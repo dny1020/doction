@@ -13,7 +13,7 @@ import { useToast } from '../components/Toast.jsx'
 import BusyButton from '../components/BusyButton.jsx'
 import { useConfirm } from '../components/ConfirmDialog.jsx'
 import { PaneSkeleton } from '../components/Skeleton.jsx'
-import { renderMarkdown } from '../markdown.js'
+import { followFootnote, renderMarkdown } from '../markdown.js'
 import { enhanceProse } from '../prose.js'
 import { pagePath, wsPath } from '../routes.js'
 import { clearDraft, readDraft, writeDraft } from '../drafts.js'
@@ -661,6 +661,7 @@ export default function Editor({ mode }) {
           <div
             ref={previewRef}
             className="prose preview"
+            onClick={followFootnote}
             dangerouslySetInnerHTML={{ __html: previewHtml }}
           />
         ) : (

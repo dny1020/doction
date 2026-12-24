@@ -3,7 +3,9 @@
 Pure: the structure comes out of the markdown itself. Indexing lives in app.db.
 """
 
+import posixpath
 import re
+from urllib.parse import unquote
 
 from app.frontmatter import parse as parse_frontmatter
 from app.frontmatter import split as _split_frontmatter
@@ -65,7 +67,61 @@ def extract_links(content: str) -> list[str]:
     return out
 
 
+# `[text](target)` and `[id]: target`; a `[^id]:` is a footnote, not a link.
+_PATH_LINK_RE = re.compile(r"\]\(\s{0,10}<?([^()\s<>]{1,1000})")
+_PATH_REFERENCE_RE = re.compile(
+    r"^ {0,3}\[(?!\^)[^\]\[]{1,200}\]:[ \t]{0,10}<?([^\s<>]{1,1000})", re.M
+)
+
+
+def extract_paths(content: str, path: str) -> dict[str, str]:
+    """Markdown links to other files, as written, and the file each one leads to.
+
+    `path` is where this file is in its bundle: relative links count from its folder.
+    """
+    _, body = parse_frontmatter(content)
+    text = strip_code(body)
+    found = {}
+    for target in [*_PATH_LINK_RE.findall(text), *_PATH_REFERENCE_RE.findall(text)]:
+        clean = unquote(target.split("#", 1)[0].split("?", 1)[0])
+        if not clean or clean.startswith("//") or ":" in clean.split("/", 1)[0]:
+            continue
+        folder = "" if clean.startswith("/") else posixpath.dirname(path)
+        resolved = posixpath.normpath(posixpath.join(folder, clean.lstrip("/")))
+        if resolved != ".." and not resolved.startswith("../"):
+            found[target] = resolved
+    return found
+
+
 _SENTENCE_END = ".!?\n"
+
+
+def _around(text: str, start: int, end: int, width: int) -> tuple[str, str]:
+    """The rest of the sentence before and after a link."""
+    lo = max(0, start - width)
+    cut = max(text.rfind(c, lo, start) for c in _SENTENCE_END)
+    first = cut + 1 if cut != -1 else lo
+    hi = min(len(text), end + width)
+    ends = [i for i in (text.find(c, end, hi) for c in _SENTENCE_END) if i != -1]
+    last = min(ends) + 1 if ends else hi
+    # Only the outer edges are stripped: the space next to the link belongs to the
+    # document.
+    return text[first:start].lstrip(), text[end:last].rstrip()
+
+
+def path_link_context(
+    content: str, target: str, *, width: int = 160
+) -> tuple[str, str, str] | None:
+    """Like `mention_context`, for a `[text](target)` link."""
+    # Only fences go: `[`orders.md`](orders.md)` is a common way to write the text.
+    text = _FENCE_RE.sub(" ", content)
+    position = text.find("](" + target)
+    start = text.rfind("[", 0, position) if position != -1 else -1
+    end = text.find(")", position)
+    if start == -1 or end == -1:
+        return None
+    before, after = _around(text, start, end + 1, width)
+    return before, text[start + 1 : position].strip("`"), after
 
 
 def mention_context(content: str, target: str, *, width: int = 160) -> tuple[str, str, str] | None:
@@ -82,17 +138,8 @@ def mention_context(content: str, target: str, *, width: int = 160) -> tuple[str
         bar = inner.find("|")
         label = (inner[bar + 1 :].strip() if bar != -1 else "") or inner.strip()
 
-        lo = max(0, m.start() - width)
-        cut = max(text.rfind(c, lo, m.start()) for c in _SENTENCE_END)
-        start = cut + 1 if cut != -1 else lo
-
-        hi = min(len(text), m.end() + width)
-        ends = [i for i in (text.find(c, m.end(), hi) for c in _SENTENCE_END) if i != -1]
-        end = min(ends) + 1 if ends else hi
-
-        # Only the outer edges are stripped: the space next to the link belongs to the
-        # document.
-        return text[start : m.start()].lstrip(), label, text[m.end() : end].rstrip()
+        before, after = _around(text, m.start(), m.end(), width)
+        return before, label, after
     return None
 
 

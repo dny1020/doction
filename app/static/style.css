@@ -1490,6 +1490,15 @@ html:not(.sidebar-collapsed) .app-bar > .sidebar-toggle { display: none; }
   text-decoration-style: dashed;
 }
 .prose a.wikilink--missing:hover { color: var(--ink-muted); }
+.prose sup { line-height: 0; }
+.prose a.footnote-ref { padding: 0 0.2em; }
+.prose ol.footnotes {
+  margin-top: var(--space-12);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+}
+.prose ol.footnotes p { margin: 0 0 var(--space-1); }
 .prose ul, .prose ol { padding-left: var(--space-6); }
 .prose li { margin: var(--space-1) 0; }
 /* Relative on purpose: inline code sits one step below whatever text surrounds it. */
