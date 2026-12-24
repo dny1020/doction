@@ -21,10 +21,12 @@ RASTER_TIMEOUT_S = 120
 VERSION_ANYDOC = version("firecrawl-anydoc")
 
 
-def convertir(datos: bytes) -> tuple[str, str]:
+def convertir(datos: bytes, nombre: str = "") -> tuple[str, str]:
     """(markdown, conversor usado); ValueError con un mensaje legible si no se puede leer."""
+    # Un CSV no tiene firma que reconocer: anydoc necesita que se le diga el formato.
+    formato = "csv" if nombre.lower().endswith(".csv") else None
     try:
-        return anydoc.to_markdown_bytes(datos), "anydoc"
+        return anydoc.to_markdown_bytes(datos, format=formato), "anydoc"
     except anydoc.NeedsOcrError:
         return _ocr_pdf(datos), "anydoc+tesseract"
     except anydoc.ConvertError as e:

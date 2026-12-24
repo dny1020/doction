@@ -57,6 +57,14 @@ def test_pdf_de_texto_devuelve_markdown_y_titulo(client):
     assert "Hola doction" in r.json()["markdown"]
 
 
+@pytest.mark.parametrize("nombre", ["puertos.csv", "PUERTOS.CSV"])
+def test_csv_devuelve_una_tabla(client, nombre):
+    r = _importar(client, "año;puerto\n2026;5060\n".encode(), nombre)
+    assert r.status_code == 200
+    assert "| año | puerto |" in r.json()["markdown"]
+    assert "| 2026 | 5060 |" in r.json()["markdown"]
+
+
 def test_no_guarda_ninguna_pagina(client):
     antes = client.get("/api/pages").json()
     _importar(client, _pdf("Hola doction"))

@@ -1450,11 +1450,11 @@ async def import_document(request: Request, file: UploadFile = File(...)):
     datos = await file.read(importer.MAX_IMPORT_BYTES + 1)
     if len(datos) > importer.MAX_IMPORT_BYTES:
         raise HTTPException(status_code=413, detail="File too large (max 20 MB)")
+    nombre = Path(file.filename or "").name
     try:
-        markdown, conversor = await asyncio.to_thread(importer.convertir, datos)
+        markdown, conversor = await asyncio.to_thread(importer.convertir, datos, nombre)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
-    nombre = Path(file.filename or "").name[:255]
     sha256 = hashlib.sha256(datos).hexdigest()
     return {
         "title": Path(nombre).stem,
@@ -1464,7 +1464,7 @@ async def import_document(request: Request, file: UploadFile = File(...)):
             wid,
             uid,
             sha256=sha256,
-            filename=nombre,
+            filename=nombre[:255],
             media_type=(file.content_type or "")[:255],
             size=len(datos),
             converter=conversor,
