@@ -10,8 +10,8 @@ from app.relation_catalog import CATALOG, catalogue
 def record(conn, workspace_id, source, target, relation_id, action, snapshot, user_id):
     conn.execute(
         "INSERT INTO knowledge_relation_history "
-        "(workspace_id,source_id,target_id,relation_id,action,snapshot_json,actor,recorded_at) "
-        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+        "(workspace_id,source_id,target_id,relation_id,action,snapshot_json,actor,recorded_at,"
+        "actor_kind) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
         (
             workspace_id,
             source,
@@ -21,6 +21,7 @@ def record(conn, workspace_id, source, target, relation_id, action, snapshot, us
             json.dumps(snapshot),
             access.actor.get() or f"user:{user_id}",
             db._now(),
+            access.actor_kind.get(),
         ),
     )
 
@@ -46,9 +47,11 @@ def snapshot(workspace_id):
             (workspace_id,),
         ).fetchall()
         typed = conn.execute(
-            "SELECT r.* FROM knowledge_relations r JOIN pages s ON s.id=r.source_id "
-            "JOIN pages t ON t.id=r.target_id WHERE s.workspace_id=%s AND t.workspace_id=%s "
-            "ORDER BY r.id",
+            "SELECT r.*, EXISTS(SELECT 1 FROM knowledge_relation_proposals q WHERE "
+            "q.source_id=r.source_id AND q.target_id=r.target_id AND q.kind=r.kind "
+            "AND q.status='accepted') AS confirmed FROM knowledge_relations r "
+            "JOIN pages s ON s.id=r.source_id JOIN pages t ON t.id=r.target_id "
+            "WHERE s.workspace_id=%s AND t.workspace_id=%s ORDER BY r.id",
             (workspace_id, workspace_id),
         ).fetchall()
         deleted = conn.execute(
@@ -105,8 +108,11 @@ def snapshot(workspace_id):
                 "broken": False,
                 "provenance": prov,
                 "evidence_missing": evidence_missing,
+                # Written directly, or accepted from a proposal someone reviewed.
+                "assertion": "confirmed" if row["confirmed"] else "asserted",
             }
         )
+        edges[-1].pop("confirmed")
         edges[-1].pop("provenance_json")
     return {"nodes": pages, "edges": edges, "catalogue": catalogue()}
 

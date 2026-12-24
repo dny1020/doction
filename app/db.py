@@ -276,6 +276,18 @@ SCHEMA_STATEMENTS: list[LiteralString] = [
     ),
     # NULL on revisions written before the column; it can be computed from their content.
     "ALTER TABLE knowledge_revisions ADD COLUMN IF NOT EXISTS content_hash TEXT",
+    """CREATE TABLE IF NOT EXISTS knowledge_verifications (
+        id BIGSERIAL PRIMARY KEY, page_id BIGINT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        revision BIGINT NOT NULL, content_hash TEXT NOT NULL, actor TEXT NOT NULL,
+        actor_kind TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+        withdrawn_at TEXT
+    )""",
+    """CREATE INDEX IF NOT EXISTS idx_knowledge_verifications_page
+        ON knowledge_verifications(page_id)""",
+    (
+        "ALTER TABLE knowledge_relation_history ADD COLUMN IF NOT EXISTS actor_kind "
+        "TEXT NOT NULL DEFAULT 'unknown'"
+    ),
     """INSERT INTO knowledge_revisions (page_id, revision, title, content, actor, recorded_at)
         SELECT id, revision, title, content, 'legacy:user:' || COALESCE(updated_by, user_id)::text,
                updated_at FROM pages WHERE COALESCE(updated_by, user_id) IS NOT NULL
@@ -2329,7 +2341,7 @@ def token_access(token_hash: str) -> tuple[str, dict | None] | None:
         return f"token:{row['id']}", json.loads(row["policy_json"]) if row["policy_json"] else None
 
 
-def _content_hash(content: str) -> str:
+def content_hash(content: str) -> str:
     """Identifies the body's text: metadata, line endings and trailing spaces do not count."""
     _, body = frontmatter.split(content)
     lines = [line.rstrip() for line in body.splitlines()]
@@ -2347,7 +2359,7 @@ def _record_revision(conn, page_id, user_id):
             access.actor.get() or f"user:{user_id}",
             _now(),
             access.actor_kind.get(),
-            _content_hash(page["content"]),
+            content_hash(page["content"]),
             page_id,
         ),
     )

@@ -34,6 +34,7 @@ export default function Reader() {
   // The button is disabled while the delete is in flight, so two clicks are not two
   // deletes.
   const [deleting, setDeleting] = useState(false)
+  const [verifying, setVerifying] = useState(false)
   // Delete sits behind the ⋯ menu: the irreversible action is never the easiest to hit.
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
@@ -203,6 +204,37 @@ export default function Reader() {
     toast(t('msg_trashed'), 'ok', { label: t('undo'), onClick: () => undoDelete(ws, slug) })
   }
 
+  // The revision on screen travels with the request: a page edited meanwhile is refused.
+  async function sendVerification(withdraw) {
+    setVerifying(true)
+    try {
+      const result = await api.post('/api/knowledge/verify_knowledge', {
+        workspace: ws,
+        slug,
+        expected_revision: view.revision,
+        withdraw,
+      })
+      // The reader may have moved on to another page while this was in flight.
+      setView((shown) =>
+        shown && shown.slug === result.slug && shown.revision === result.revision
+          ? { ...shown, trust: result.trust }
+          : shown,
+      )
+      return true
+    } catch (e) {
+      toast(e.message, 'error')
+      return false
+    } finally {
+      setVerifying(false)
+    }
+  }
+
+  async function onVerify() {
+    if (await sendVerification(false)) {
+      toast(t('trust_marked'), 'ok', { label: t('undo'), onClick: () => sendVerification(true) })
+    }
+  }
+
   // Runs from the toast, maybe seconds later and in another workspace, so it names its own.
   async function undoDelete(ws, slug) {
     try {
@@ -297,7 +329,14 @@ export default function Reader() {
           </span>
         )}
         <h1 ref={titleRef}>{view.title}</h1>
-        <PageMeta slug={slug} updated={updatedDate} editor={editor} />
+        <PageMeta
+          slug={slug}
+          updated={updatedDate}
+          editor={editor}
+          trust={view.trust}
+          onVerify={onVerify}
+          verifying={verifying}
+        />
       </header>
 
       <article className="page">

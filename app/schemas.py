@@ -236,8 +236,22 @@ class RelatedPage(_Out):
     shared_tags: int
 
 
+class Trust(_Out):
+    tier: str
+    basis: str
+    verified_at: str | None
+    declared_by: str | None
+    declared_by_kind: str
+    status: str
+    archived: bool
+    validity: str
+    freshness: str
+    sources: int
+
+
 class PageView(_Out):
     revision: int
+    trust: Trust
     graph_context: dict
     slug: str
     title: str

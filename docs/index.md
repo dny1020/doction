@@ -101,7 +101,7 @@ not here. There is no LLM, no API key and no SaaS inside it.
 -   **[REST API](api.md) and [MCP](mcp.md)**
 
     The server is JSON only. Browsers, scripts and agents use the same pages and auth, and
-    `/api/mcp` offers 52 tools, from search to writing one section of a page.
+    `/api/mcp` offers 54 tools, from search to writing one section of a page.
 
 -   **[Reminders](mcp.md#reminders)**
 

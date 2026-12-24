@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class Grant(BaseModel):
     model_config = ConfigDict(extra="forbid")
     workspace: str = Field(min_length=1)
-    actions: list[Literal["read", "create", "update", "delete", "relate"]]
+    actions: list[Literal["read", "create", "update", "delete", "relate", "verify"]]
     pages: list[str] | None = None
 
 

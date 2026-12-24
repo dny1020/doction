@@ -191,7 +191,7 @@ a PDF, docx, odt, rtf, epub, pptx, xlsx or csv (up to 20 MB) to markdown and ret
 `{title, markdown}`; it saves nothing, so the editor shows the result for review. A scanned PDF
 needs `OCR_UPLOADS=1`.
 
-**mcp** is the whole Model Context Protocol server, 52 tools behind one JSON-RPC endpoint. See
+**mcp** is the whole Model Context Protocol server, 54 tools behind one JSON-RPC endpoint. See
 [agents and MCP](mcp.md).
 
 **system** is what a monitor or an operator reads: `/health` for liveness and readiness, and
@@ -248,8 +248,8 @@ POST /api/notification-settings/test
 `GET /api/workspaces/{slug}/export` preserves the existing Markdown paths and adds
 `<workspace>/graph.json` (version 1): page identities, titles, hierarchy, aliases, recorded
 Markdown revisions, typed relations, their provenance and relationship proposals. It is an
-application archive, not a replacement for the PostgreSQL backup: account data, uploads and
-the full relation-change audit log are not included. Imported relations receive an import
+application archive, not a replacement for the PostgreSQL backup: account data, uploads,
+verifications and the full relation-change audit log are not included. Imported relations receive an import
 history entry; original relation authors and evidence remain in the relation metadata.
 
 `POST /api/workspaces/import` accepts multipart `file` (the ZIP) and `name` (the new workspace

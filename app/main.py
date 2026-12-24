@@ -43,6 +43,7 @@ from app import (
     reminders,
     seed,
     suggest,
+    trust,
     webhooks,
 )
 from app import schemas as out
@@ -915,7 +916,7 @@ def api_page_view(request: Request, slug: str):
     children = db.list_child_pages(wid, int(page.id or 0))
     related = db.related_pages(wid, slug) or []
     return {
-        "revision": page.revision,
+        **trust.blocks(wid, [page.slug])[page.slug],
         "graph_context": graph_contract.read_context(wid, page),
         "slug": page.slug,
         "title": page.title,

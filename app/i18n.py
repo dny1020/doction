@@ -700,6 +700,16 @@ _EN.update(
         "connection_evidence": "Evidence",
         "connection_no_evidence": "No evidence was recorded.",
         "connection_evidence_missing": "The page cited as evidence was deleted.",
+        "trust_label": "Checked",
+        "trust_unverified": "not yet",
+        "trust_machine-confirmed": "by an agent",
+        "trust_human-reviewed": "by a person",
+        "trust_stale": "due for review",
+        "trust_expired": "no longer valid",
+        "trust_not_yet": "not valid yet",
+        "trust_malformed": "unreadable date",
+        "trust_mark": "Mark as reviewed",
+        "trust_marked": "Marked as reviewed.",
         "connection_reference": "Code or source reference (optional)",
         "connection_superseded": (
             "A newer document supersedes this one. Review its successor "
@@ -758,6 +768,16 @@ _ES.update(
         "connection_evidence": "Evidencia",
         "connection_no_evidence": "No se registró evidencia.",
         "connection_evidence_missing": "Se borró la página citada como evidencia.",
+        "trust_label": "Comprobada",
+        "trust_unverified": "todavía no",
+        "trust_machine-confirmed": "por un agente",
+        "trust_human-reviewed": "por una persona",
+        "trust_stale": "toca revisarla",
+        "trust_expired": "ya no es válida",
+        "trust_not_yet": "aún no es válida",
+        "trust_malformed": "fecha ilegible",
+        "trust_mark": "Marcar como revisada",
+        "trust_marked": "Marcada como revisada.",
         "connection_reference": "Referencia al código o fuente (opcional)",
         "connection_superseded": (
             "Un documento posterior sustituye a este. Consulta su sucesor "

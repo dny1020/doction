@@ -78,6 +78,8 @@ def test_tools_list(client):
         "update_reminder",
         "get_knowledge_history",
         "get_knowledge_object",
+        "get_provenance",
+        "verify_knowledge",
         "read_page_sections",
         "set_knowledge_metadata",
         "relate_knowledge",

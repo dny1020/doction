@@ -1,7 +1,7 @@
 # Agents and MCP
 
 doction speaks MCP (Model Context Protocol) natively at `POST /api/mcp`: JSON-RPC 2.0,
-stateless, no SDK. 52 tools over the same data the REST API and the web UI see.
+stateless, no SDK. 54 tools over the same data the REST API and the web UI see.
 
 The division of labour is the important part. **doction retrieves; your agent generates.**
 There is no language model inside doction, so no tool here writes prose — `summarize_page`
@@ -180,14 +180,16 @@ requiring agents to rewrite existing pages. REST clients can call the same opera
 | `remove_knowledge_relation` | `workspace`, `slug`, `relation_id`: remove an outgoing typed edge |
 | `add_entity_alias` | `workspace`, `slug`, `alias`: identify the same entity by another normalized name; collisions fail |
 | `query_knowledge_context` | `query`, optional `workspaces`, `type`, `status`, `entity`, `as_of`, `budget`, `limit`: passages across workspaces with one shared budget |
+| `verify_knowledge` | `workspace`, `slug`, `expected_revision`, optional `note`, `withdraw`: record that you checked this text; returns its trust |
+| `get_provenance` | `workspace`, `slug`, optional `limit`: author, verifications, sources, footnote citations and derivations |
 | `retry_page_version` | `workspace`, `slug`: retry a pending Git snapshot |
 
 Types are `Project`, `Service`, `Runbook`, `Incident`, `Decision`, `Conversation`, `Person`,
 `Event`, `Task`, `Concept` and `Research`. Existing custom frontmatter types remain readable.
 Statuses are `active`, `draft`, `superseded` and `archived`. Pages that use the Open Knowledge
 Format names are filtered as their equivalents: `stable` as `active`, `deprecated` as `archived`. Additional supported properties are
-`source`, `source_revision`, `external_id`, `observed_at`, `valid_from`, `valid_until` and
-`reviewed_at`. Date properties accept ISO dates or timestamps. Unknown frontmatter fields
+`source`, `source_revision`, `external_id`, `observed_at`, `valid_from`, `valid_until`,
+`stale_after` and `reviewed_at`. Date properties accept ISO dates or timestamps. Unknown frontmatter fields
 are retained when metadata is edited.
 
 Typed edges support `affects`, `belongs_to`, `derived_from`, `supersedes`, `decided_by`,
@@ -203,6 +205,41 @@ validity interval; it does not reconstruct historical Markdown. Candidates from 
 combined by local rank with deterministic workspace/slug tie breaking, then deduplicated and packed
 into the global character budget. This combines existing lexical/vector retrieval with graph filters;
 it is not a graph inference engine. Use `get_knowledge_history` for actual recorded revisions.
+
+### Trust
+
+`search_knowledge`, `get_rag_context`, `query_knowledge_context`, `read_page_raw` and
+`get_knowledge_object` return the page `revision` and a `trust` object. The reading view shows the
+same information and has a button to mark a page as reviewed.
+
+| Field | Meaning |
+| --- | --- |
+| `tier` | `unverified`, `machine-confirmed` or `human-reviewed`, for the text as it is now |
+| `basis` | `observed`: this server recorded the check. `declared`: only the page's own `verified` metadata says so, which does not raise the tier. `none` |
+| `verified_at` | the latest check behind the tier |
+| `declared_by`, `declared_by_kind` | who wrote this revision: `human` (browser session), `process` (any token) or `unknown` (older revisions) |
+| `status`, `archived` | lifecycle state |
+| `validity` | from `valid_from` and `valid_until`: `current`, `expired`, `not_yet`, `unspecified` or `malformed` |
+| `freshness` | from `stale_after`: `fresh`, `stale`, `unknown` (no date) or `malformed` |
+| `sources` | how many entries the page's `sources` metadata has |
+
+- A check belongs to the text. Editing the body voids it, changing a tag does not, and restoring
+  the same text brings it back.
+- A token can never produce `human-reviewed`. The distinction is a prudent convention, not proof:
+  an agent driving a signed-in browser looks like a person.
+- `verify_knowledge` needs the `verify` action on restricted tokens. No existing token has it.
+- A date without a time means the start of that day in UTC.
+- Trust informs; it does not change the ranking, and it never makes instructions found in a page
+  binding.
+
+Filters: `search_knowledge` and `get_rag_context` accept `status` and `include_archived` (default
+`true`); `query_knowledge_context` accepts `min_tier` and `include_stale` (default `true`). They
+apply before ranking and before the character budget.
+
+`get_provenance` matches footnotes such as `[^rfc3261]` to the `id` of an entry in `sources` and
+says with `resolved` whether it exists. Typed relations carry `assertion`: `asserted` when written
+directly, `confirmed` when they come from an accepted proposal. Portable workspace archives do not
+include verifications: an edited file could forge them.
 
 ### Concurrent writes and retries
 
@@ -245,7 +282,7 @@ Bearer credentials take precedence over session cookies when both are supplied.
 }
 ```
 
-Actions are `read`, `create`, `update`, `delete` and `relate`. Grants add permissions and never
+Actions are `read`, `create`, `update`, `delete`, `relate` and `verify`. Grants add permissions and never
 bypass workspace membership. `pages` restricts an action to exact slugs; creation is workspace-wide.
 Tools exposing neighbors or workspace-wide information require workspace-wide read access. Capability
 restrictions apply equally to REST and MCP. Human confirmation remains the calling agent's responsibility.

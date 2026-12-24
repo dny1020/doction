@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from fastapi import HTTPException
 
-from app import access, db, embeddings, frontmatter, graph_contract, knowledge_graph, meta
+from app import access, db, embeddings, frontmatter, graph_contract, knowledge_graph, meta, trust
 
 TYPES = {
     "Project",
@@ -40,6 +40,7 @@ WRITE_TOOLS = {
     "retry_page_version": "update",
     "restore_page_version": "update",
     "restore_page": "update",
+    "verify_knowledge": "verify",
 }
 
 
@@ -65,6 +66,7 @@ def authorize_tool(user_id, name, args):
         "read_page_sections",
         "get_page_history",
         "get_page_diff",
+        "get_provenance",
     }
     slug = args.get("slug") if name in WRITE_TOOLS or name in page_reads else None
     access.require(ws.slug, WRITE_TOOLS.get(name, "read"), slug)
@@ -165,6 +167,7 @@ def get_object(user_id, args):
         "revision": page.revision,
         "updated_at": page.updated_at,
         "aliases": [r["slug"] for r in aliases],
+        "trust": trust.blocks(int(ws.id), [page.slug])[page.slug]["trust"],
         "relations": relations(int(ws.id), page.id),
         "graph_context": graph_contract.read_context(int(ws.id), page),
         "git_status": "synced" if page.git_revision == page.revision else "pending",
@@ -207,6 +210,7 @@ def set_metadata(user_id, args):
         "valid_from",
         "valid_until",
         "reviewed_at",
+        "stale_after",
         "external_id",
     }
     if properties.keys() - permitted:
@@ -218,7 +222,7 @@ def set_metadata(user_id, args):
     for key, value in properties.items():
         if not isinstance(value, str) or "\n" in value or "\r" in value:
             raise ValueError("Knowledge properties must be single-line strings")
-        if key.endswith("_at") or key in {"valid_from", "valid_until"}:
+        if key.endswith("_at") or key in {"valid_from", "valid_until", "stale_after"}:
             datetime.fromisoformat(value)
     front, _ = meta.parse_frontmatter(page.content)
     front.update(properties)
@@ -329,6 +333,12 @@ def eligible_slugs(workspace_id, args, neighborhood=None):
             )
             if neighborhood is not None:
                 entity_ids = {p["id"] for p in neighborhood["nodes"]}
+    min_tier = args.get("min_tier")
+    if min_tier is not None and min_tier not in trust.TIERS:
+        raise ValueError(f"min_tier must be one of {', '.join(trust.TIERS)}")
+    for flag in ("include_archived", "include_stale"):
+        if not isinstance(args.get(flag, True), bool):
+            raise ValueError(f"{flag} must be a boolean")
     at = args.get("as_of")
     if at:
         at = instant(at)
@@ -340,6 +350,14 @@ def eligible_slugs(workspace_id, args, neighborhood=None):
         status = args.get("status")
         if status and meta.normalize_status(front.get("status")) != meta.normalize_status(status):
             continue
+        if (
+            args.get("include_archived") is False
+            and meta.normalize_status(front.get("status")) == "archived"
+        ):
+            continue
+        if args.get("include_stale") is False:
+            if trust.freshness(front, datetime.now(UTC)) in ("stale", "malformed"):
+                continue
         if at and (
             front.get("valid_from")
             and instant(front["valid_from"]) > at
@@ -350,6 +368,14 @@ def eligible_slugs(workspace_id, args, neighborhood=None):
         if entity_ids is not None and row["id"] not in entity_ids:
             continue
         result.add(row["slug"])
+    if min_tier is not None:
+        found = trust.blocks(workspace_id, result)
+        minimum = trust.TIERS.index(min_tier)
+        result = {
+            slug
+            for slug, item in found.items()
+            if trust.TIERS.index(item["trust"]["tier"]) >= minimum
+        }
     return result
 
 
@@ -385,9 +411,10 @@ def query_context(user_id, args):
         allowed = eligible_slugs(int(ws.id), filters, neighborhoods.get(ws.slug))
         result = embeddings.rag_context(int(ws.id), query, budget=budget, allowed_slugs=allowed)
         modes[ws.slug] = result["mode"]
+        labels = trust.blocks(int(ws.id), {c["slug"] for c in result["chunks"]})
         for rank, chunk in enumerate(result["chunks"], 1):
             page = db.get_page(chunk["slug"], int(ws.id))
-            if page is None or chunk["text"] not in page.content:
+            if page is None or page.slug not in labels or chunk["text"] not in page.content:
                 continue
             front, _ = meta.parse_frontmatter(page.content)
             candidates.append(
@@ -395,6 +422,7 @@ def query_context(user_id, args):
                     **chunk,
                     "workspace": ws.slug,
                     "revision": page.revision,
+                    "trust": labels[page.slug]["trust"],
                     "properties": front,
                     "relations": relations(int(ws.id), page.id),
                     "rank": rank,
@@ -473,6 +501,8 @@ HANDLERS = {
     "add_entity_alias": add_alias,
     "query_knowledge_context": query_context,
     "retry_page_version": retry_version,
+    "verify_knowledge": trust.verify,
+    "get_provenance": trust.provenance,
 }
 
 
