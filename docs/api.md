@@ -96,6 +96,7 @@ PUT    /api/workspaces/{slug}
 GET    /api/workspaces/{slug}/export
 GET    /api/workspaces/{slug}/okf
 POST   /api/workspaces/import
+POST   /api/okf/import
 GET    /api/workspaces/{slug}/members
 POST   /api/workspaces/{slug}/members
 DELETE /api/workspaces/{slug}/members/{member_id}
@@ -263,7 +264,7 @@ If a page cited as evidence has been deleted, the relation is exported with its 
 `evidence_missing` mark instead of the page and revision.
 Restricted PATs cannot import or export workspaces. Workspace settings offers the same import.
 
-### Open Knowledge Format export
+### Open Knowledge Format
 
 `GET /api/workspaces/{slug}/okf` returns the workspace as an
 [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) 0.3
@@ -290,7 +291,29 @@ that review happen.
 `doction-export.json`, inside the bundle, lists links without a page, images that did not fit,
 metadata that had to be rewritten to be valid YAML and what an OKF bundle does not carry: history,
 proposals, members, reminders and the origin of imported documents. Restricted tokens cannot
-export. Importing a bundle is not available yet.
+export.
+
+`POST /api/okf/import` takes multipart `file` (the ZIP, up to 64 MiB, 5,000 pages and 10,000 files)
+and an optional `name`, and creates a new workspace. With `dry_run=true` it writes nothing and
+returns 200 with the same summary: `pages`, `files`, `images`, `relations`, `ignored`, `errors` and
+`warnings`. A bundle with errors is rejected with 400 and creates nothing. Workspace settings shows
+the summary before importing.
+
+- Every Markdown file with a `type` becomes a page with its text untouched. Its path gives the slug
+  (`tables/orders.md` is `tables-orders`) and its folder the parent, if a page has that name.
+- `index.md`, `log.md`, Markdown without a type and any other file are stored as they came and
+  return in the next export. They are not visible in the app.
+- A page nobody has edited is exported byte for byte, at its original path. An edited one keeps the
+  metadata it had, and its `verified` moves to `x-doction-declared` if the text changed.
+- `verified` in a bundle is a claim by its author: it shows as declared and gives no trust tier.
+- Relations travel between doction servers through `x-doction-relations`. The revision they cite
+  does not, and is marked with `evidence_missing`.
+- Markdown links between pages are kept but not yet followed by the app or
+  its graph.
+- Files whose name starts with a dot are ignored. Paths that leave the bundle, symbolic links, repeated
+  paths and YAML aliases are errors. Code in a bundle is never run.
+
+The portable archive above does not carry the extra files of an imported bundle.
 
 The new knowledge operations below use `POST /api/knowledge/{operation}` with the MCP
 arguments as JSON; see [the MCP contract](mcp.md#connected-knowledge) for inputs and results.

@@ -65,12 +65,12 @@ def test_hierarchy_becomes_folders_and_reserved_names_are_avoided(client, jwt):
     _crear(client, "Log", "Volver a [[index|la portada]]", parent_slug=padre)
     _crear(client, "Index page")
     archivos = _bundle(client)
-    front, cuerpo = _leer(archivos, "index-page-page.md")
+    front, cuerpo = _leer(archivos, "index-page.md")
     assert front["x-doction-slug"] == "index"
-    assert cuerpo == "Ver [log](index-page-page/log-page.md)"
-    _, cuerpo = _leer(archivos, "index-page-page/log-page.md")
-    assert cuerpo == "Volver a [la portada](../index-page-page.md)"
-    assert "index-page.md" in archivos
+    assert cuerpo == "Ver [log](index-page/log-page.md)"
+    _, cuerpo = _leer(archivos, "index-page/log-page.md")
+    assert cuerpo == "Volver a [la portada](../index-page.md)"
+    assert _leer(archivos, "index-page-page.md")[0]["x-doction-slug"] == "index-page"
 
 
 def test_wikilinks_become_links_except_in_code_or_without_a_page(client, jwt):

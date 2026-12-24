@@ -836,7 +836,13 @@ _ES.update(
 _EN.update(
     {
         "workspace_import_name": "New workspace name",
-        "workspace_archive": "Doction ZIP archive",
+        "workspace_archive": "ZIP archive",
+        "workspace_format": "Format",
+        "workspace_format_doction": "Doction archive",
+        "workspace_format_okf": "Open Knowledge Format (OKF)",
+        "okf_pages": "Pages:",
+        "okf_files": "Other files:",
+        "okf_warnings": "Warnings:",
         "workspace_import": "Import into a new workspace",
         "workspace_imported": "Workspace imported",
         "import_failed": "Import failed",
@@ -845,7 +851,13 @@ _EN.update(
 _ES.update(
     {
         "workspace_import_name": "Nombre del nuevo espacio",
-        "workspace_archive": "Archivo ZIP de Doction",
+        "workspace_archive": "Archivo ZIP",
+        "workspace_format": "Formato",
+        "workspace_format_doction": "Archivo de Doction",
+        "workspace_format_okf": "Open Knowledge Format (OKF)",
+        "okf_pages": "Páginas:",
+        "okf_files": "Otros archivos:",
+        "okf_warnings": "Avisos:",
         "workspace_import": "Importar en un espacio nuevo",
         "workspace_imported": "Espacio importado",
         "import_failed": "No se pudo importar",

@@ -40,11 +40,13 @@ from app import (
     meta,
     ocr,
     okf,
+    okf_import,
     reminder_notifications,
     reminders,
     seed,
     suggest,
     trust,
+    uploads,
     webhooks,
 )
 from app import schemas as out
@@ -92,25 +94,6 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "same-origin",
     "Content-Security-Policy": _CSP,
 }
-
-# Images embeddable in documents, validated by content-type *and* magic bytes.
-MAX_UPLOAD_BYTES = 5 * 1024 * 1024
-_IMAGE_SIGNATURES = {
-    "image/png": (b"\x89PNG\r\n\x1a\n", ".png"),
-    "image/jpeg": (b"\xff\xd8\xff", ".jpg"),
-    "image/gif": (b"GIF8", ".gif"),
-}
-
-
-def _image_extension(content_type: str | None, data: bytes) -> str | None:
-    """The extension when content-type and magic bytes agree, otherwise None."""
-    sig = _IMAGE_SIGNATURES.get(content_type or "")
-    if sig is not None and data.startswith(sig[0]):
-        return sig[1]
-    if content_type == "image/webp" and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return ".webp"
-    return None
-
 
 # ── REST API ─────────────────────────────────────────────────────────────────
 
@@ -476,6 +459,33 @@ async def api_import_workspace(
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@api_router.post(
+    "/okf/import", status_code=201, tags=["workspaces"], response_model=out.OkfImported
+)
+async def api_import_okf(
+    request: Request,
+    response: Response,
+    file: UploadFile = File(...),
+    name: str = Form("", max_length=200),
+    dry_run: bool = Form(False),
+):
+    """Create a workspace from an Open Knowledge Format bundle. With `dry_run` nothing is
+    written, and the answer (200) says what would be imported and what is wrong."""
+    uid = _api_user(request)
+    raw = await file.read(graph_archive.MAX_BYTES + 1)
+    try:
+        result = await asyncio.to_thread(
+            okf_import.import_bundle, uid, name.strip(), raw, dry_run=dry_run
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if dry_run:
+        response.status_code = 200
+    return result
 
 
 @api_router.get("/pages", tags=["pages"], response_model=list[out.PageNode])
@@ -1452,10 +1462,10 @@ async def upload_image(request: Request, file: UploadFile = File(...)):
     """Takes an image pasted or dragged into the editor, stores it under a name derived
     from its hash, and returns the URL to insert as markdown."""
     uid = _api_user(request)
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
-    if len(data) > MAX_UPLOAD_BYTES:
+    data = await file.read(uploads.MAX_BYTES + 1)
+    if len(data) > uploads.MAX_BYTES:
         raise HTTPException(status_code=413, detail="File too large (max 5 MB)")
-    ext = _image_extension(file.content_type, data)
+    ext = uploads.image_extension(file.content_type, data)
     if ext is None:
         raise HTTPException(status_code=400, detail="Unsupported image type")
     name = hashlib.sha256(data).hexdigest()[:32] + ext

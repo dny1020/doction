@@ -432,6 +432,26 @@ class WorkspaceImported(_Out):
     proposals: int
 
 
+class OkfNote(_Out):
+    path: str
+    message: str
+
+
+class OkfImported(_Out):
+    """What an OKF bundle holds; `slug` is null when nothing was written."""
+
+    slug: str | None
+    title: str
+    pages: int
+    files: int
+    images: int
+    relations: int
+    ignored: list[str]
+    errors: list[OkfNote]
+    warnings: list[OkfNote]
+    warning_count: int
+
+
 class GraphNode(_Out):
     type: str | None = None
     status: str = "active"

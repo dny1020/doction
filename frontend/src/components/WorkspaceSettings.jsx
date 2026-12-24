@@ -16,6 +16,8 @@ export default function WorkspaceSettings() {
   const [busy, setBusy] = useState(false)
   const [importName, setImportName] = useState('')
   const [archive, setArchive] = useState(null)
+  const [format, setFormat] = useState('doction')
+  const confirm = useConfirm()
 
   const workspaces = user.workspaces || []
   const ownedCount = workspaces.filter((w) => w.role === 'owner').length
@@ -29,6 +31,54 @@ export default function WorkspaceSettings() {
       setNewName('')
       await refresh()
       toast(t('msg_ws_created'))
+    } catch (e) {
+      toast(e.message, 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function sendArchive(path, fields) {
+    const body = new FormData()
+    body.append('file', archive)
+    for (const [key, value] of Object.entries(fields)) body.append(key, value)
+    const response = await fetch(path, { method: 'POST', credentials: 'same-origin', body })
+    const result = await response.json()
+    if (!response.ok) throw new Error(result.detail || t('import_failed'))
+    return result
+  }
+
+  // An OKF bundle comes from elsewhere, so what it holds is shown before anything is created.
+  async function acceptBundle() {
+    const found = await sendArchive('/api/okf/import', { name: importName, dry_run: 'true' })
+    if (found.errors.length) {
+      const [first] = found.errors
+      throw new Error((first.path ? first.path + ': ' : '') + first.message)
+    }
+    const summary = [
+      t('okf_pages') + ' ' + found.pages,
+      t('okf_files') + ' ' + (found.files + found.images),
+      t('okf_warnings') + ' ' + found.warning_count,
+    ]
+    return confirm(summary.join(' · '), { confirmLabel: t('workspace_import') })
+  }
+
+  async function onImport(event) {
+    event.preventDefault()
+    const form = event.target
+    setBusy(true)
+    try {
+      if (format === 'okf') {
+        if (!(await acceptBundle())) return
+        await sendArchive('/api/okf/import', { name: importName })
+      } else {
+        await sendArchive('/api/workspaces/import', { name: importName })
+      }
+      await refresh()
+      setImportName('')
+      setArchive(null)
+      form.reset()
+      toast(t('workspace_imported'))
     } catch (e) {
       toast(e.message, 'error')
     } finally {
@@ -52,34 +102,14 @@ export default function WorkspaceSettings() {
         ))}
       </ul>
 
-      <form
-        className="connection-form"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          setBusy(true)
-          try {
-            const body = new FormData()
-            body.append('file', archive)
-            body.append('name', importName)
-            const response = await fetch('/api/workspaces/import', {
-              method: 'POST',
-              credentials: 'same-origin',
-              body,
-            })
-            const result = await response.json()
-            if (!response.ok) throw new Error(result.detail || t('import_failed'))
-            await refresh()
-            setImportName('')
-            setArchive(null)
-            e.target.reset()
-            toast(t('workspace_imported'))
-          } catch (err) {
-            toast(err.message, 'error')
-          } finally {
-            setBusy(false)
-          }
-        }}
-      >
+      <form className="connection-form" onSubmit={onImport}>
+        <label>
+          {t('workspace_format')}
+          <select className="field" value={format} onChange={(e) => setFormat(e.target.value)}>
+            <option value="doction">{t('workspace_format_doction')}</option>
+            <option value="okf">{t('workspace_format_okf')}</option>
+          </select>
+        </label>
         <label>
           {t('workspace_import_name')}
           <input

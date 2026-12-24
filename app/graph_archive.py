@@ -253,29 +253,31 @@ def validate_archive(raw):
         raise ValueError("Invalid graph archive") from exc
 
 
+def new_workspace(conn, user_id, name):
+    """An empty workspace owned by the caller, as (id, slug)."""
+    name = name.strip() or "Imported workspace"
+    now = db._now()
+    conn.execute("SELECT pg_advisory_xact_lock(-2718281828)")
+    slug = db._unique_workspace_slug(conn, db.slugify(name))
+    row = conn.execute(
+        "INSERT INTO workspaces(user_id,slug,name,created_at) VALUES (%s,%s,%s,%s) RETURNING id",
+        (user_id, slug, name, now),
+    ).fetchone()
+    conn.execute(
+        "INSERT INTO workspace_members(workspace_id,user_id,role,created_at) "
+        "VALUES (%s,%s,'owner',%s)",
+        (row["id"], user_id, now),
+    )
+    return row["id"], slug
+
+
 def import_workspace(user_id, name, raw):
     if access.policy.get() is not None:
         raise PermissionError("Restricted tokens cannot import workspaces")
     manifest, contents = validate_archive(raw)
     with db.connect() as conn:
         now = db._now()
-        conn.execute("SELECT pg_advisory_xact_lock(-2718281828)")
-        slug = db._unique_workspace_slug(conn, db.slugify(name.strip()) or "imported")
-        ws = conn.execute(
-            (
-                "INSERT INTO workspaces(user_id,slug,name,created_at) VALUES "
-                "(%s,%s,%s,%s) RETURNING id"
-            ),
-            (user_id, slug, name.strip() or "Imported workspace", now),
-        ).fetchone()["id"]
-        conn.execute(
-            (
-                "INSERT INTO "
-                "workspace_members(workspace_id,user_id,role,created_at) VALUES "
-                "(%s,%s,'owner',%s)"
-            ),
-            (ws, user_id, now),
-        )
+        ws, slug = new_workspace(conn, user_id, name)
         ids = {}
         for p in manifest.pages:
             ids[p.id] = conn.execute(

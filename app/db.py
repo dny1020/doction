@@ -299,6 +299,14 @@ SCHEMA_STATEMENTS: list[LiteralString] = [
         source_document_id BIGINT NOT NULL REFERENCES source_documents(id) ON DELETE CASCADE,
         revision BIGINT NOT NULL, PRIMARY KEY (page_id, source_document_id)
     )""",
+    # An imported OKF bundle. Pages keep where they were and what they said, to be exported
+    # untouched if nobody edits them; everything else is stored whole.
+    """CREATE TABLE IF NOT EXISTS okf_files (
+        workspace_id BIGINT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        path TEXT NOT NULL, page_id BIGINT UNIQUE REFERENCES pages(id) ON DELETE CASCADE,
+        content BYTEA, title TEXT, sha256 TEXT, body_hash TEXT,
+        PRIMARY KEY (workspace_id, path)
+    )""",
     (
         "ALTER TABLE knowledge_relation_history ADD COLUMN IF NOT EXISTS actor_kind "
         "TEXT NOT NULL DEFAULT 'unknown'"

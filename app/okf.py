@@ -4,6 +4,7 @@ OKF is a copy for exchange, never the internal model: pages are read, converted 
 and nothing in the database changes.
 """
 
+import hashlib
 import io
 import json
 import posixpath
@@ -14,14 +15,14 @@ from urllib.parse import quote
 
 import yaml
 
-from app import db, frontmatter, meta, trust
+from app import db, frontmatter, graph_contract, meta, trust
 from app.graph_archive import MAX_BYTES
 
 VERSION = "0.3"
 UNTYPED = "Document"
 REPORT_NAME = "doction-export.json"
 
-_RESERVED = {"index", "log"}
+RESERVED = {"index", "log"}
 _STATUSES = {"active": "stable", "archived": "deprecated", "superseded": "deprecated"}
 # Keys whose spelling matters to an OKF reader; doction reads them in any case.
 _OKF_KEYS = {"type", "title", "description", "resource", "tags", "sources", "usage_window"}
@@ -36,7 +37,7 @@ _NOT_INCLUDED = [
 
 _FENCE_RE = re.compile(r"^[ ]{0,3}(```|~~~)")
 _CODE_SPAN_RE = re.compile(r"`[^`]*`")
-_UPLOAD_RE = re.compile(r"/uploads/([0-9a-f]{32}\.[a-z0-9]{2,5})")
+UPLOAD_RE = re.compile(r"/uploads/([0-9a-f]{32}\.[a-z0-9]{2,5})")
 # Characters YAML forbids or reads as a line break, legal inside a JSON string.
 _UNSAFE_RE = re.compile("[\x7f-\x9f\u2028\u2029\ufeff\ufffe\uffff]")
 
@@ -75,7 +76,7 @@ def _dump(value) -> str:
     return _UNSAFE_RE.sub(_escape, json.dumps(value, ensure_ascii=False))
 
 
-def _load(content: str) -> dict | None:
+def load(content: str) -> dict | None:
     """The metadata block with its types, or None if an OKF reader would reject it."""
     if not frontmatter.is_valid(content):
         return None
@@ -97,7 +98,7 @@ def _write_metadata(content: str, changes: dict) -> tuple[str, bool]:
 
     The second value is True when the block had to be written again from its values.
     """
-    loaded = _load(content)
+    loaded = load(content)
     front = _lowercase(frontmatter.parse(content)[0] if loaded is None else loaded)
     for key in loaded or {}:
         name = key.strip().lower()
@@ -109,7 +110,7 @@ def _write_metadata(content: str, changes: dict) -> tuple[str, bool]:
     if loaded is not None:
         lines = {k: None if v is None else _dump(v) for k, v in changes.items()}
         edited = frontmatter.replace_keys(content, lines)
-        result = _load(edited)
+        result = load(edited)
         if result is not None:
             result = {k: v for k, v in _lowercase(result).items() if v is not None}
             if result == expected:
@@ -139,26 +140,25 @@ def _event(row: dict, date_key: str) -> dict:
 # ── Paths and links ──────────────────────────────────────────────────────────
 
 
-def _paths(pages: list[dict]) -> dict[int, str]:
-    """Page id to its path in the bundle: `parent.md` and `parent/child.md`."""
-    slugs = {page["slug"] for page in pages}
-    names = {}
+def _paths(pages: list[dict], fixed: dict[int, str], taken: set[str]) -> dict[int, str]:
+    """Page id to its path: where it was imported from, or `parent/child.md`."""
+    by_id = {page["id"]: page for page in pages}
+    paths = {page_id: path for page_id, path in fixed.items() if page_id in by_id}
+    used = taken | set(paths.values())
     for page in pages:
-        name = page["slug"]
-        while name in _RESERVED or (name != page["slug"] and name in slugs):
-            name += "-page"
-        names[page["id"]] = name
-    parents = {page["id"]: page["parent_id"] for page in pages}
-    paths = {}
-    for page_id, name in names.items():
-        parts = [name]
-        seen = {page_id}
-        parent = parents[page_id]
-        while parent in names and parent not in seen:
-            seen.add(parent)
-            parts.append(names[parent])
-            parent = parents[parent]
-        paths[page_id] = "/".join(reversed(parts)) + ".md"
+        chain = []
+        current = page
+        while current and current["id"] not in paths and current not in chain:
+            chain.append(current)
+            current = by_id.get(current["parent_id"])
+        for item in reversed(chain):
+            parent = paths.get(item["parent_id"])
+            folder = parent[:-3] + "/" if parent else ""
+            name = item["slug"]
+            while name in RESERVED or f"{folder}{name}.md" in used:
+                name += "-page"
+            paths[item["id"]] = f"{folder}{name}.md"
+            used.add(paths[item["id"]])
     return paths
 
 
@@ -207,6 +207,55 @@ def _convert_links(body: str, path: str, targets: dict[str, str]) -> tuple[str, 
     return "".join(result), broken
 
 
+# ── Relations and origin ─────────────────────────────────────────────────────
+
+
+def file_hash(content: str) -> str:
+    return hashlib.sha256(content.encode()).hexdigest()
+
+
+def declared_relations(front: dict) -> list[dict]:
+    """The entries of `x-doction-relations` that are mappings."""
+    value = front.get("x-doction-relations")
+    if not isinstance(value, list):
+        return []
+    return [relation for relation in value if isinstance(relation, dict)]
+
+
+def is_known_relation(relation: dict, paths: set[str]) -> bool:
+    kind, target = relation.get("kind"), relation.get("target")
+    return (
+        isinstance(kind, str)
+        and kind in graph_contract.KINDS
+        and isinstance(target, str)
+        and target.startswith("/")
+        and target[1:] in paths
+    )
+
+
+def relation_key(relation: dict) -> tuple[str, str, str]:
+    return (
+        str(relation.get("kind")),
+        str(relation.get("target")),
+        str(relation.get("evidence") or ""),
+    )
+
+
+def _merge_relations(front: dict, current: list[dict], paths: set[str]) -> list[dict] | None:
+    """The relations to write in an imported page, or None when the file already has them."""
+    declared = declared_relations(front)
+    known = [relation for relation in declared if is_known_relation(relation, paths)]
+    if {relation_key(r) for r in known} == {relation_key(r) for r in current}:
+        return None
+    return [r for r in declared if r not in known] + current
+
+
+def _as_list(value) -> list:
+    if not value:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
 # ── Concepts ─────────────────────────────────────────────────────────────────
 
 
@@ -245,8 +294,26 @@ def _lifecycle(front: dict, replacement: str | None) -> dict:
 def _concept(page: dict, path: str, data: dict) -> tuple[str, dict]:
     """The page as an OKF file, and what the report should say about it."""
     content = page["content"]
-    loaded = _load(content)
+    origin = data["origins"].get(page["id"])
+    same_text = origin is not None and origin["body_hash"] == db.content_hash(content)
+    loaded = load(content)
     front = _lowercase(frontmatter.parse(content)[0] if loaded is None else loaded)
+    relations = data["relations"].get(page["id"], [])
+    if origin:
+        relations = _merge_relations(front, relations, data["paths"])
+    checks = data["verified"].get(page["id"])
+    if same_text and checks:
+        # Nobody has changed the text since it arrived, so its own checks still count.
+        checks = [*_as_list(front.get("verified")), *checks]
+
+    if origin and page["title"] == origin["title"] and file_hash(content) == origin["sha256"]:
+        changes = {"verified": checks, "x-doction-relations": relations}
+        changes = {key: value for key, value in changes.items() if value is not None}
+        if not changes:
+            return content, {"broken": [], "declared": False, "rebuilt": False}
+        text, rebuilt = _write_metadata(content, changes)
+        return text, {"broken": [], "declared": False, "rebuilt": rebuilt}
+
     changes = _lifecycle(front, data["replacements"].get(page["id"]))
 
     page_type = meta.page_type(content)
@@ -255,30 +322,31 @@ def _concept(page: dict, path: str, data: dict) -> tuple[str, dict]:
         changes["x-doction-untyped"] = True
     elif front.get("type") != page_type:
         changes["type"] = page_type
-    if front.get("title") != page["title"]:
+    if front.get("title") != page["title"] and not (origin and page["title"] == origin["title"]):
         changes["title"] = page["title"]
-    tags = _tags(content, front)
+    tags = None if origin else _tags(content, front)
     if tags:
         changes["tags"] = tags
-    if posixpath.basename(path) != page["slug"] + ".md":
+    if not origin and posixpath.basename(path) != page["slug"] + ".md":
         changes["x-doction-slug"] = page["slug"]
     if page["id"] in data["aliases"]:
         changes["x-doction-aliases"] = data["aliases"][page["id"]]
 
     # What a page says about its own review is kept, but not where a reader would trust it.
-    declared = {key: front[key] for key in ("generated", "verified") if front.get(key)}
+    declared = {}
+    if not same_text:
+        declared = {key: front[key] for key in ("generated", "verified") if front.get(key)}
+        changes["generated"] = data["generated"].get(page["id"])
+        changes["verified"] = checks
+    elif checks:
+        changes["verified"] = checks
     if declared:
         changes["x-doction-declared"] = declared
-    changes["generated"] = data["generated"].get(page["id"])
-    changes["verified"] = data["verified"].get(page["id"])
 
-    relations = data["relations"].get(page["id"])
-    if relations:
+    if relations is not None and (relations or origin):
         changes["x-doction-relations"] = relations
-        derived = [r["target"] for r in relations if r["kind"] == "derived_from"]
-        sources = front.get("sources") or []
-        if not isinstance(sources, list):
-            sources = [sources]
+        derived = [r["target"] for r in relations if r.get("kind") == "derived_from"]
+        sources = _as_list(front.get("sources"))
         cited = {source.get("resource") for source in sources if isinstance(source, dict)}
         added = [{"resource": target} for target in derived if target not in cited]
         if added:
@@ -397,7 +465,15 @@ def _read(workspace_id: int) -> tuple[dict, list[dict], dict[int, str], dict]:
             "WHERE workspace_id = %s AND deleted_at IS NULL ORDER BY id",
             (workspace_id,),
         ).fetchall()
-        paths = _paths(pages)
+        stored = conn.execute(
+            "SELECT path, page_id, content, title, sha256, body_hash FROM okf_files "
+            "WHERE workspace_id = %s ORDER BY path",
+            (workspace_id,),
+        ).fetchall()
+        origins = {row["page_id"]: row for row in stored if row["page_id"] is not None}
+        files = {row["path"]: bytes(row["content"]) for row in stored if row["page_id"] is None}
+        fixed = {page_id: row["path"] for page_id, row in origins.items()}
+        paths = _paths(pages, fixed, {row["path"] for row in stored})
         targets = {}
         aliases: dict[int, list[str]] = {}
         for row in conn.execute(
@@ -412,6 +488,9 @@ def _read(workspace_id: int) -> tuple[dict, list[dict], dict[int, str], dict]:
             targets[page["slug"]] = paths[page["id"]]
         relations, replacements = _relations(conn, workspace_id, paths)
         data = {
+            "files": files,
+            "origins": origins,
+            "paths": set(paths.values()),
             "targets": targets,
             "aliases": aliases,
             "relations": relations,
@@ -432,17 +511,23 @@ def export_bundle(workspace_id: int) -> bytes:
         "links_without_page": [],
         "review_claims_moved": [],
         "metadata_rewritten": [],
+        "pages_not_in_index": [],
         "images_missing": [],
         "images_over_limit": [],
         "not_included": _NOT_INCLUDED,
     }
-    files = {"index.md": _index(workspace, pages, paths).encode()}
+    files = dict(data["files"])
+    if not data["origins"] and not files:
+        files["index.md"] = _index(workspace, pages, paths).encode()
     images = set()
     for page in pages:
         path = paths[page["id"]]
         text, notes = _concept(page, path, data)
         files[path] = text.encode()
-        images.update(_UPLOAD_RE.findall(page["content"]))
+        images.update(UPLOAD_RE.findall(page["content"]))
+        # An imported index is somebody's writing: it is not touched, only reported.
+        if "index.md" in files and data["origins"] and page["id"] not in data["origins"]:
+            report["pages_not_in_index"].append(path)
         for target in notes["broken"]:
             report["links_without_page"].append({"page": path, "target": target})
         if notes["declared"]:
@@ -461,6 +546,8 @@ def export_bundle(workspace_id: int) -> bytes:
         # Pages write `/uploads/name`, which OKF resolves from the root of the bundle.
         for name in sorted(images):
             image = db.data_dir() / "uploads" / name
+            if f"uploads/{name}" in files:
+                continue
             if not image.is_file():
                 report["images_missing"].append(name)
             elif size + image.stat().st_size > MAX_BYTES:
