@@ -196,6 +196,13 @@ function WorkspaceRow({ ws, ownedCount, isActive }) {
             <a className="btn" href={'/api/workspaces/' + ws.slug + '/export'}>
               {t('export')}
             </a>
+            <a
+              className="btn"
+              href={'/api/workspaces/' + ws.slug + '/okf'}
+              title={t('export_okf_desc')}
+            >
+              {t('export_okf')}
+            </a>
             {isOwner && (
               <button
                 className="btn btn-danger"

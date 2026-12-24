@@ -235,6 +235,10 @@ spilling past the column. In print it is laid out in full.
 `GET /api/workspaces/{slug}/export` returns the workspace as a zip of markdown files, one per
 page. It is the answer to "how do I leave", and it needs no tooling beyond `unzip`.
 
+`GET /api/workspaces/{slug}/okf` returns the same pages in the
+[Open Knowledge Format](api.md#open-knowledge-format-export), with ordinary Markdown links, for
+tools that do not understand `[[wikilinks]]`.
+
 `GET /api/pages/{slug}/raw` returns one page as `text/plain` markdown, exactly as stored,
 including the metadata block if the page has one.
 

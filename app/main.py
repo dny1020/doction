@@ -39,6 +39,7 @@ from app import (
     mcp,
     meta,
     ocr,
+    okf,
     reminder_notifications,
     reminders,
     seed,
@@ -430,6 +431,34 @@ def api_export_workspace(request: Request, slug: str) -> Response:
         content=archive,
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{slug}.zip"'},
+    )
+
+
+@api_router.get(
+    "/workspaces/{slug}/okf",
+    tags=["workspaces"],
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"application/zip": {}},
+            "description": "An Open Knowledge Format 0.3 bundle",
+        }
+    },
+)
+def api_export_okf(request: Request, slug: str) -> Response:
+    """Download the workspace as an Open Knowledge Format bundle, readable by other tools."""
+    uid = _api_user(request)
+    ws = db.get_workspace_by_slug(uid, slug)
+    if ws is None:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    try:
+        bundle = okf.export_bundle(int(ws.id))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return Response(
+        content=bundle,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{slug}-okf.zip"'},
     )
 
 

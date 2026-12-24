@@ -19,7 +19,7 @@ _FENCE_RE = re.compile(r"^[ ]{0,3}(```|~~~)")
 _PASSAGE_CHARS = 300
 
 
-def _instant(value) -> datetime | None:
+def instant(value) -> datetime | None:
     """A date or timestamp in UTC; a bare date is the start of that day. None if unreadable."""
     if not isinstance(value, str):
         return None
@@ -41,7 +41,7 @@ def freshness(front: dict, now: datetime) -> str:
     value = front.get("stale_after")
     if _is_absent(value):
         return "unknown"
-    limit = _instant(value)
+    limit = instant(value)
     if limit is None:
         return "malformed"
     return "stale" if now >= limit else "fresh"
@@ -54,11 +54,11 @@ def validity(front: dict, now: datetime) -> str:
         return "unspecified"
     since = until = None
     if not _is_absent(start):
-        since = _instant(start)
+        since = instant(start)
         if since is None:
             return "malformed"
     if not _is_absent(end):
-        until = _instant(end)
+        until = instant(end)
         if until is None:
             return "malformed"
     if since and now < since:

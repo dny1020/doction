@@ -16,7 +16,7 @@ _TAG_RE = re.compile(r"(?:^|\s)#([A-Za-z][\w-]*)")
 # the next `[` instead of running to the end of the input. The length caps are extra
 # defence, and true — a wikilink target is a title, not a document.
 # See tests/test_meta_redos.py.
-_WIKILINK_RE = re.compile(r"\[\[([^\]|\[]{1,200})(?:\|[^\]\[]{0,200})?\]\]")
+WIKILINK_RE = re.compile(r"\[\[([^\]|\[]{1,200})(?:\|[^\]\[]{0,200})?\]\]")
 
 
 def normalize_tag(tag: str) -> str:
@@ -57,7 +57,7 @@ def extract_links(content: str) -> list[str]:
     """Raw `[[target]]` / `[[target|label]]` targets, ignoring code."""
     seen: set[str] = set()
     out: list[str] = []
-    for m in _WIKILINK_RE.finditer(strip_code(content)):
+    for m in WIKILINK_RE.finditer(strip_code(content)):
         target = m.group(1).strip()
         if target and target not in seen:
             seen.add(target)
@@ -75,7 +75,7 @@ def mention_context(content: str, target: str, *, width: int = 160) -> tuple[str
     None when there is no mention.
     """
     text = strip_code(content)
-    for m in _WIKILINK_RE.finditer(text):
+    for m in WIKILINK_RE.finditer(text):
         if m.group(1).strip() != target:
             continue
         inner = m.group(0)[2:-2]

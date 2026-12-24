@@ -94,6 +94,7 @@ POST   /api/workspaces
 DELETE /api/workspaces/{slug}
 PUT    /api/workspaces/{slug}
 GET    /api/workspaces/{slug}/export
+GET    /api/workspaces/{slug}/okf
 POST   /api/workspaces/import
 GET    /api/workspaces/{slug}/members
 POST   /api/workspaces/{slug}/members
@@ -261,6 +262,35 @@ expanded input are each limited to 64 MiB, 5,000 pages and 20,000 relationships 
 If a page cited as evidence has been deleted, the relation is exported with its text and an
 `evidence_missing` mark instead of the page and revision.
 Restricted PATs cannot import or export workspaces. Workspace settings offers the same import.
+
+### Open Knowledge Format export
+
+`GET /api/workspaces/{slug}/okf` returns the workspace as an
+[Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) 0.3
+bundle, for tools that know nothing about doction. Workspace settings has a button for it. To move
+a workspace between doction servers, or to keep a copy, use the portable archive above.
+
+| In doction | In the bundle |
+|---|---|
+| Page hierarchy | `parent.md` and `parent/child.md`; `index` and `log` are reserved and get another name |
+| Page without a type | `type: Document` with `x-doction-untyped: true` |
+| `[[wikilinks]]` | relative Markdown links; one to a page nobody has written stays as it is |
+| Metadata and inline `#tags` | one `tags` list; every other key keeps its original lines |
+| Status | `stable`, `draft` or `deprecated`, with `superseded_by` when another page replaces it |
+| Last change to the text | `generated`, with its author and date |
+| Checks recorded by the server | `verified`, only those of the current text |
+| Typed relations | `x-doction-relations`; `derived_from` also adds an entry to `sources` |
+| Images | `uploads/`, up to 64 MiB together with the text |
+
+People and tokens appear as numbered ids, such as `human:user-1`, never as emails. The text of the
+pages is exported as written, so read it before sharing a bundle. If a page declares its own
+`generated` or `verified`, the claim moves to `x-doction-declared`, because this server did not see
+that review happen.
+
+`doction-export.json`, inside the bundle, lists links without a page, images that did not fit,
+metadata that had to be rewritten to be valid YAML and what an OKF bundle does not carry: history,
+proposals, members, reminders and the origin of imported documents. Restricted tokens cannot
+export. Importing a bundle is not available yet.
 
 The new knowledge operations below use `POST /api/knowledge/{operation}` with the MCP
 arguments as JSON; see [the MCP contract](mcp.md#connected-knowledge) for inputs and results.

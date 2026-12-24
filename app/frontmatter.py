@@ -35,8 +35,9 @@ def split(content: str) -> tuple[str, str]:
     return match.group(0), content[match.end() :]
 
 
-def _inner(block: str) -> str:
-    match = _BLOCK_RE.match(block)
+def inner(content: str) -> str:
+    """The metadata without its `---` lines."""
+    match = _BLOCK_RE.match(content)
     return match.group(1) if match else ""
 
 
@@ -87,7 +88,7 @@ def parse(content: str) -> tuple[dict, str]:
     block, body = split(content or "")
     if not block:
         return {}, content
-    text = _inner(block)
+    text = inner(block)
     data = _read_yaml(text)
     if data is None:
         data = _read_lines(text)
@@ -97,7 +98,7 @@ def parse(content: str) -> tuple[dict, str]:
 def is_valid(content: str) -> bool:
     """False when there is a block and it had to be read with the fallback."""
     block, _ = split(content or "")
-    return not block or _read_yaml(_inner(block)) is not None
+    return not block or _read_yaml(inner(block)) is not None
 
 
 def _key_name(line: str) -> str | None:
@@ -117,28 +118,40 @@ def _key_end(lines: list[str], start: int) -> int:
     return end
 
 
-def set_properties(content: str, properties: dict[str, str]) -> str:
-    """Set top-level keys to single-line strings, leaving every other line as it was."""
+def replace_keys(content: str, values: dict[str, str | None]) -> str:
+    """Write top-level keys as one line of YAML each, or drop them when the value is None.
+
+    Every other line stays as it was.
+    """
     block, body = split(content)
     eol = "\r\n" if "\r\n" in block else "\n"
-    lines = _inner(block).replace("\r\n", "\n").split("\n") if block else []
+    lines = inner(block).replace("\r\n", "\n").split("\n") if block else []
 
-    pending = dict(properties)
+    pending = dict(values)
     result: list[str] = []
     i = 0
     while i < len(lines):
         name = _key_name(lines[i])
-        if name not in properties:
+        if name not in values:
             result.append(lines[i])
             i += 1
             continue
         # A repeated key is written once and its other copies are dropped.
-        if name in pending:
-            result.append(f"{name}: {json.dumps(pending.pop(name), ensure_ascii=False)}")
+        value = pending.pop(name, None)
+        if value is not None:
+            result.append(f"{name}: {value}")
         i = _key_end(lines, i)
     for name, value in pending.items():
-        result.append(f"{name}: {json.dumps(value, ensure_ascii=False)}")
-    edited = eol.join(["---", *result, "---"]) + eol + body
+        if value is not None:
+            result.append(f"{name}: {value}")
+    return eol.join(["---", *result, "---"]) + eol + body
+
+
+def set_properties(content: str, properties: dict[str, str]) -> str:
+    """Set top-level keys to single-line strings, leaving every other line as it was."""
+    body = split(content)[1]
+    values = {name: json.dumps(value, ensure_ascii=False) for name, value in properties.items()}
+    edited = replace_keys(content, values)
 
     # Unusual but valid layouts (`{a: b}`, an indented root) cannot be edited line by line.
     # Refusing beats saving a page whose other metadata changed.
