@@ -23,6 +23,7 @@ export function ConfirmProvider({ children }) {
 
   useEffect(() => {
     if (request && dialogRef.current && !dialogRef.current.open) {
+      // showModal focuses the first button, Cancel, so a stray Enter confirms nothing.
       dialogRef.current.showModal()
     }
   }, [request])
@@ -47,7 +48,6 @@ export function ConfirmProvider({ children }) {
               <button
                 className={'btn ' + (request.danger ? 'btn-danger' : 'btn-primary')}
                 type="button"
-                autoFocus
                 onClick={() => close(true)}
               >
                 {request.confirmLabel || t('save')}

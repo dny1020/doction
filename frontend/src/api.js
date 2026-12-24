@@ -9,6 +9,10 @@ export function setWorkspace(slug) {
   workspace = slug || null
 }
 
+export function currentWorkspace() {
+  return workspace
+}
+
 export function withWorkspace(url) {
   if (!workspace || new URL(url, window.location.origin).searchParams.has('ws')) return url
   return url + (url.includes('?') ? '&' : '?') + 'ws=' + encodeURIComponent(workspace)

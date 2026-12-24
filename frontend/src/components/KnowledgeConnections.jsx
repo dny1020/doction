@@ -4,6 +4,7 @@ import { api } from '../api.js'
 import { useI18n } from '../i18n.jsx'
 import { pagePath } from '../routes.js'
 import { useConfirm } from './ConfirmDialog.jsx'
+import { ListSkeleton } from './Skeleton.jsx'
 
 const empty = { target: '', kind: 'related_to', evidence: '', reference: '' }
 
@@ -137,7 +138,7 @@ export default function KnowledgeConnections({ ws, slug, pages }) {
           </button>
         </p>
       )}
-      {!data && !error && <p role="status">{t('loading')}</p>}
+      {!data && !error && <ListSkeleton rows={2} inline />}
       {data && !edges.length && <p className="muted">{t('connections_empty')}</p>}
       {data?.truncated && <p className="muted">{t('connections_truncated')}</p>}
       <ul className="connection-list">

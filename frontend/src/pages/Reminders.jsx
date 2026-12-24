@@ -7,6 +7,7 @@ import { pagePath } from '../routes.js'
 import { reminderDate, localDateTime } from '../reminderDates.js'
 import { useDocumentTitle } from '../useDocumentTitle.js'
 import { useToast } from '../components/Toast.jsx'
+import BusyButton from '../components/BusyButton.jsx'
 import { ListSkeleton } from '../components/Skeleton.jsx'
 import Markdown from '../components/Markdown.jsx'
 
@@ -72,7 +73,7 @@ function WorkspaceReminders({ ws }) {
 
   async function changeStatus(item, nextStatus) {
     if (busy) return
-    setBusy(item.id)
+    setBusy(item.id + ':' + nextStatus)
     try {
       await api.put(
         '/api/reminders/' + item.id + '?workspace=' + encodeURIComponent(item.workspace),
@@ -255,23 +256,25 @@ function WorkspaceReminders({ ws }) {
                       </div>
                       <div className="row-actions">
                         {item.status === 'pending' ? (
-                          <button
-                            className="btn"
+                          <BusyButton
                             type="button"
                             disabled={busy !== null}
+                            busy={busy === item.id + ':completed'}
+                            busyLabel={t('saving')}
                             onClick={() => changeStatus(item, 'completed')}
                           >
                             {t('reminder_complete')}
-                          </button>
+                          </BusyButton>
                         ) : (
-                          <button
-                            className="btn"
+                          <BusyButton
                             type="button"
                             disabled={busy !== null}
+                            busy={busy === item.id + ':pending'}
+                            busyLabel={t('saving')}
                             onClick={() => changeStatus(item, 'pending')}
                           >
                             {t('reminder_reopen')}
-                          </button>
+                          </BusyButton>
                         )}
                         <button
                           className="btn"
@@ -282,14 +285,15 @@ function WorkspaceReminders({ ws }) {
                           {t('edit')}
                         </button>
                         {item.status === 'pending' && (
-                          <button
-                            className="btn"
+                          <BusyButton
                             type="button"
                             disabled={busy !== null}
+                            busy={busy === item.id + ':cancelled'}
+                            busyLabel={t('saving')}
                             onClick={() => changeStatus(item, 'cancelled')}
                           >
                             {t('reminder_cancel')}
-                          </button>
+                          </BusyButton>
                         )}
                       </div>
                     </li>

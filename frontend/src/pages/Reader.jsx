@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router'
 import { MoreHorizontal } from 'lucide-react'
-import { api, isAbort, withWorkspace } from '../api.js'
+import { api, currentWorkspace, isAbort, withWorkspace } from '../api.js'
 import { useI18n } from '../i18n.jsx'
 import { newPagePath, pagePath, wsPath } from '../routes.js'
 import { useToast } from '../components/Toast.jsx'
@@ -183,7 +183,7 @@ export default function Reader() {
     setMenuOpen(false)
     if (deleting) return
     let message = t('confirm_delete_page') + ' “' + view.title + '”?'
-    // A page takes its children with it. Say so first, not after.
+    // Its children stay, but lose their place in the tree. Say so first, not after.
     if (view.children.length > 0) {
       message += ' ' + t('confirm_delete_children').replace('{n}', view.children.length)
     }
@@ -200,6 +200,21 @@ export default function Reader() {
     }
     reloadPages()
     navigate(wsPath(ws))
+    toast(t('msg_trashed'), 'ok', { label: t('undo'), onClick: () => undoDelete(ws, slug) })
+  }
+
+  // Runs from the toast, maybe seconds later and in another workspace, so it names its own.
+  async function undoDelete(ws, slug) {
+    try {
+      await api.post('/api/trash/' + slug + '/restore?ws=' + encodeURIComponent(ws))
+    } catch (e) {
+      toast(e.message, 'error')
+      return
+    }
+    toast(t('msg_restored'))
+    // Coming back from another workspace, the Layout loads this tree by itself.
+    if (currentWorkspace() === ws) reloadPages()
+    navigate(pagePath(ws, slug))
   }
 
   const content = sinTituloRepetido(view.content, view.title)

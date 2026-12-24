@@ -15,7 +15,7 @@ import { useI18n } from '../i18n.jsx'
 import { pagePath } from '../routes.js'
 import { tone } from '../documentType.js'
 import EmptyState from '../components/EmptyState.jsx'
-import { ListSkeleton } from '../components/Skeleton.jsx'
+import { PaneSkeleton } from '../components/Skeleton.jsx'
 import { useDocumentTitle } from '../useDocumentTitle.js'
 
 // The workspace as its wikilink graph. Our own SVG; d3-force only solves positions, so
@@ -237,7 +237,7 @@ export default function Graph() {
       </div>
     )
   }
-  if (!data) return <ListSkeleton rows={6} />
+  if (!data) return <PaneSkeleton />
   if (data.nodes.length === 0) {
     return (
       <div className="settings">

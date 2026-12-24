@@ -315,7 +315,9 @@ outline-offset: 2px`. Prose links use an underline offset change plus the same o
 Selects and file inputs are styled to the same box; they stay native elements.
 Menus: 4px padding, 32px items, danger item last after a divider, arrow keys and Esc.
 Dialogs: max 440px, title states the action ("Delete page"), buttons repeat the verb, focus
-is trapped and returns to the opener.
+is trapped and returns to the opener; a destructive dialog opens with focus on Cancel.
+In flight, a button names the action ("Saving…") without changing width. A toast lasts 4s, or
+10s when it carries an action such as Undo.
 
 ## 12. Cards, panels, floating elements
 
@@ -367,7 +369,7 @@ Two views of the same data (`GET /api/graph`), same colours.
 ## 15. Motion
 
 `--ease-standard: cubic-bezier(0.2, 0, 0, 1)`; 120ms colour and opacity, 180ms menus and
-dialogs, 240ms sidebar drawer. Motion only answers an action or shows a change. Removed:
+dialogs, 240ms sidebar drawer. A menu grows from the corner of its trigger. Motion only answers an action or shows a change. Removed:
 content rise on navigation, result stagger, sign-in entrance, cursor blink, button lift.
 `prefers-reduced-motion: reduce` makes everything instant.
 

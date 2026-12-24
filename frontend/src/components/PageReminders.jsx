@@ -4,6 +4,7 @@ import { api, isAbort } from '../api.js'
 import { useI18n } from '../i18n.jsx'
 import { wsPath } from '../routes.js'
 import { reminderDate } from '../reminderDates.js'
+import { ListSkeleton } from './Skeleton.jsx'
 
 export default function PageReminders({ ws, slug }) {
   const { t, lang } = useI18n()
@@ -42,7 +43,7 @@ export default function PageReminders({ ws, slug }) {
           </button>
         </div>
       ) : !data ? (
-        <p className="muted">{t('loading')}</p>
+        <ListSkeleton rows={2} inline />
       ) : !data.items.length ? (
         <p className="muted">{t('reminder_page_empty')}</p>
       ) : (

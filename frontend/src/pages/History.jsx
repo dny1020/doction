@@ -6,6 +6,7 @@ import { pagePath } from '../routes.js'
 import { useDocumentTitle } from '../useDocumentTitle.js'
 import { useToast } from '../components/Toast.jsx'
 import { useConfirm } from '../components/ConfirmDialog.jsx'
+import { ListSkeleton } from '../components/Skeleton.jsx'
 
 // The CSS class colouring one line of a unified diff: additions, deletions, hunk headers
 // and metadata.
@@ -85,7 +86,7 @@ export default function History() {
         </header>
 
         {error && <p className="meta">{error}</p>}
-        {!error && history === null && <p className="meta">{t('loading')}</p>}
+        {!error && history === null && <ListSkeleton inline />}
         {!error && history !== null && history.length === 0 && (
           <p className="meta">{t('no_history')}</p>
         )}

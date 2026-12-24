@@ -661,6 +661,7 @@ a.row-title:hover { color: var(--accent); }
   z-index: 90;
   opacity: 0;
   transform: translateY(-6px) scale(0.98);
+  transform-origin: top;
   pointer-events: none;
   transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
 }
@@ -944,7 +945,9 @@ a.row-title:hover { color: var(--accent); }
 .sidebar-user .avatar-menu {
   top: auto;
   bottom: calc(100% + 6px);
+  transform-origin: bottom right;
 }
+.sidebar-user .avatar-menu:not(.open) { transform: translateY(6px) scale(0.97); }
 
 /* === Theme toggle ========================================================= */
 .theme-toggle,
@@ -1003,6 +1006,7 @@ a.row-title:hover { color: var(--accent); }
   z-index: 100;
   opacity: 0;
   transform: translateY(-6px) scale(0.97);
+  transform-origin: top right;
   pointer-events: none;
   transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
 }
@@ -1928,7 +1932,12 @@ kbd {
 }
 .settings-form { display: flex; flex-direction: column; gap: var(--space-2); }
 .settings-actions { margin-top: var(--space-4); }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:disabled, .btn:has(input:disabled) { opacity: 0.5; cursor: not-allowed; }
+/* Working is not unavailable: the label has to stay readable. */
+.btn[aria-busy="true"] { opacity: 1; cursor: progress; }
+.btn-busy { display: inline-grid; justify-items: center; }
+.btn-busy > span { grid-area: 1 / 1; }
+.btn-busy > [data-hidden] { visibility: hidden; }
 
 .profile-row { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-2); }
 .profile-fields { flex: 1; min-width: 0; }
@@ -2023,6 +2032,16 @@ kbd {
 }
 /* === Accessibility and polish ============================================== */
 
+/* Said to a screen reader, not drawn. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Skip link, visible only on keyboard focus. */
 .skip-link {
   position: fixed;
@@ -2067,6 +2086,7 @@ kbd {
   transform: translateY(8px);
   transition: opacity var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard);
 }
+.toast .btn { margin-left: var(--space-3); }
 .toast.show { opacity: 1; transform: translateY(0); }
 .toast--ok { border-left-color: var(--accent); }
 .toast--error { border-left-color: var(--danger); }
@@ -2582,6 +2602,8 @@ html {
 
 /* ── Loading skeletons ─────────────────────────────────────────────────────────
    Shaped like what arrives, with real sizes, so nothing moves when it does. */
+/* Its parent may be a flex container, where it would shrink to nothing. */
+.skeleton { width: 100%; }
 .skeleton-bar {
   display: block;
   height: 0.9em;
@@ -2636,6 +2658,11 @@ html {
   gap: var(--space-3);
 }
 .skeleton-list .skeleton-bar { height: 1.4em; }
+.skeleton-list--inline { margin-top: var(--space-3); }
+
+/* The editor and the graph: a title over one large area. */
+.skeleton-pane { margin-top: var(--space-8); }
+.skeleton-pane .skeleton-bar:last-child { height: 60vh; border-radius: var(--radius-lg); }
 
 /* No results: the message and a way out. */
 .no-results {

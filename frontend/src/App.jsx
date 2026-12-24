@@ -19,7 +19,7 @@ import Trash from './pages/Trash.jsx'
 import Health from './pages/Health.jsx'
 import Tags from './pages/Tags.jsx'
 const Reminders = lazy(() => import('./pages/Reminders.jsx'))
-import { ListSkeleton } from './components/Skeleton.jsx'
+import { ListSkeleton, PaneSkeleton } from './components/Skeleton.jsx'
 // Code-split: d3-force and the drawing are only needed on this route.
 const Graph = lazy(() => import('./pages/Graph.jsx'))
 import NotFound from './pages/NotFound.jsx'
@@ -118,7 +118,7 @@ export const routes = [
           {
             path: '/w/:ws/graph',
             element: (
-              <Suspense fallback={<ListSkeleton rows={6} />}>
+              <Suspense fallback={<PaneSkeleton />}>
                 <Graph />
               </Suspense>
             ),

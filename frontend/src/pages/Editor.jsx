@@ -10,7 +10,9 @@ import {
 import { api, withWorkspace } from '../api.js'
 import { useI18n } from '../i18n.jsx'
 import { useToast } from '../components/Toast.jsx'
+import BusyButton from '../components/BusyButton.jsx'
 import { useConfirm } from '../components/ConfirmDialog.jsx'
+import { PaneSkeleton } from '../components/Skeleton.jsx'
 import { renderMarkdown } from '../markdown.js'
 import { enhanceProse } from '../prose.js'
 import { pagePath, wsPath } from '../routes.js'
@@ -41,7 +43,7 @@ export default function Editor({ mode }) {
   const [content, setContent] = useState('')
   const [loaded, setLoaded] = useState(!isEdit) // nothing to load in "new" mode
   const [busy, setBusy] = useState(false)
-  const [uploading, setUploading] = useState(false)
+  const [uploading, setUploading] = useState(null) // i18n key of the upload in flight
   const [error, setError] = useState(null)
   const [revision, setRevision] = useState(null)
   const [conflict, setConflict] = useState(false)
@@ -301,7 +303,7 @@ export default function Editor({ mode }) {
   async function uploadImage(file) {
     const form = new FormData()
     form.append('file', file, file.name || 'pasted.png')
-    setUploading(true)
+    setUploading('img_uploading')
     try {
       // A bare fetch with FormData, so the workspace has to be added by hand.
       const res = await fetch(withWorkspace('/api/uploads'), {
@@ -324,7 +326,7 @@ export default function Editor({ mode }) {
     } catch {
       toast(t('img_upload_failed'), 'error')
     } finally {
-      setUploading(false)
+      setUploading(null)
     }
   }
 
@@ -333,7 +335,7 @@ export default function Editor({ mode }) {
   async function importDocument(file) {
     const form = new FormData()
     form.append('file', file, file.name)
-    setUploading(true)
+    setUploading('import_running')
     try {
       const res = await fetch(withWorkspace('/api/import'), {
         method: 'POST',
@@ -356,7 +358,7 @@ export default function Editor({ mode }) {
     } catch {
       toast(t('import_failed'), 'error')
     } finally {
-      setUploading(false)
+      setUploading(null)
     }
   }
 
@@ -392,7 +394,7 @@ export default function Editor({ mode }) {
     if (file) await importDocument(file)
   }
 
-  if (!loaded) return <div className="placeholder">{t('loading')}</div>
+  if (!loaded) return <PaneSkeleton />
 
   return (
     <form className="editor" onSubmit={onSave} ref={formRef}>
@@ -407,12 +409,17 @@ export default function Editor({ mode }) {
           autoFocus
         />
         <div className="editor-actions">
-          {uploading && <span className="meta">{t('img_uploading')}</span>}
+          {uploading && (
+            <span className="meta" role="status">
+              {t(uploading)}
+            </span>
+          )}
           <label className="btn">
             {t('import_document')}
             <input
               type="file"
               hidden
+              disabled={Boolean(uploading)}
               accept=".pdf,.docx,.odt,.rtf,.epub,.pptx,.xlsx,.csv"
               onChange={onPickDocument}
             />
@@ -427,9 +434,15 @@ export default function Editor({ mode }) {
           <Link className="btn" to={isEdit ? pagePath(ws, slug) : wsPath(ws)}>
             {t('cancel')}
           </Link>
-          <button className="btn btn-primary" type="submit" disabled={busy}>
+          <BusyButton
+            className="btn btn-primary"
+            type="submit"
+            disabled={busy}
+            busy={busy}
+            busyLabel={t('saving')}
+          >
             {isEdit ? t('save') : t('create')}
-          </button>
+          </BusyButton>
         </div>
       </div>
       <details className="editor-knowledge">
