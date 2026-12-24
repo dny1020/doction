@@ -103,6 +103,16 @@ not here. There is no LLM, no API key and no SaaS inside it.
     The server is JSON only. Browsers, scripts and agents use the same pages and auth, and
     `/api/mcp` offers 54 tools, from search to writing one section of a page.
 
+-   **[Provenance and trust](mcp.md#trust)**
+
+    Search and page reads tell an agent who wrote a text, whether someone checked it and
+    if it is still current. Editing the text voids the check.
+
+-   **[Open format](api.md#open-knowledge-format)**
+
+    Export a workspace to the Open Knowledge Format or import one. A page nobody edits comes back
+    byte for byte.
+
 -   **[Reminders](mcp.md#reminders)**
 
     Dated actions per workspace or across the ones you can access, linked to the pages they are
