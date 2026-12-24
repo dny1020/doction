@@ -155,6 +155,12 @@ export default function CommandPalette({ ws, pages }) {
             <li className="palette-empty">{t('palette_empty')}</li>
           )}
         </ul>
+        <div className="palette-foot" aria-hidden="true">
+          <kbd>↑</kbd>
+          <kbd>↓</kbd>
+          <kbd>Enter</kbd>
+          <kbd>Esc</kbd>
+        </div>
       </div>
     </div>
   )

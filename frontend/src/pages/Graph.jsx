@@ -13,6 +13,7 @@ import { filterGraph } from '../graphFilters.js'
 import { api, isAbort } from '../api.js'
 import { useI18n } from '../i18n.jsx'
 import { pagePath } from '../routes.js'
+import { tone } from '../documentType.js'
 import EmptyState from '../components/EmptyState.jsx'
 import { ListSkeleton } from '../components/Skeleton.jsx'
 import { useDocumentTitle } from '../useDocumentTitle.js'
@@ -248,6 +249,12 @@ export default function Graph() {
 
   const nodes = nodesRef.current
   const links = linksRef.current
+  // While a node is hovered, what it does not touch steps back.
+  const cerca = new Set(hover ? [hover] : [])
+  for (const l of hover ? links : []) {
+    if (l.source.slug === hover) cerca.add(l.target.slug)
+    if (l.target.slug === hover) cerca.add(l.source.slug)
+  }
   const labelAll = nodes.length <= LABEL_AT
 
   return (
@@ -333,11 +340,13 @@ export default function Graph() {
             <line
               key={i}
               className={
-                l.broken
-                  ? 'graph-edge graph-edge--broken'
+                'graph-edge' +
+                (l.broken
+                  ? ' graph-edge--broken'
                   : l.origin === 'typed'
-                    ? 'graph-edge graph-edge--typed'
-                    : 'graph-edge'
+                    ? ' graph-edge--typed'
+                    : '') +
+                (hover && l.source.slug !== hover && l.target.slug !== hover ? ' is-dim' : '')
               }
               markerEnd={l.origin === 'typed' ? 'url(#relation-arrow)' : undefined}
               x1={l.source.x}
@@ -361,8 +370,10 @@ export default function Graph() {
                 'graph-node' +
                 (n.broken ? ' graph-node--broken' : '') +
                 (n.orphan ? ' graph-node--orphan' : '') +
-                (hover === n.slug ? ' is-hover' : '')
+                (hover === n.slug ? ' is-hover' : '') +
+                (hover && !cerca.has(n.slug) ? ' is-dim' : '')
               }
+              data-tone={tone(n.type)}
               transform={`translate(${n.x || 0}, ${n.y || 0})`}
               onPointerDown={(e) => {
                 e.stopPropagation()

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { Terminal } from 'lucide-react'
 import { useAuth } from '../auth.jsx'
 import { useI18n } from '../i18n.jsx'
+import AuthMap from '../components/AuthMap.jsx'
 import LanguageToggle from '../components/LanguageToggle.jsx'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 
@@ -32,18 +33,18 @@ export default function Login({ mode = 'login' }) {
 
   return (
     <div className="auth">
-      <aside className="auth-sheet">
-        <h1 className="auth-brand brand">
+      <main className="auth-form">
+        <p className="auth-brand brand">
           <Terminal className="brand-icon lucide" size={24} aria-hidden="true" />
           doction
-        </h1>
-        <p className="auth-tagline">{t(isRegister ? 'register_subtitle' : 'login_subtitle')}</p>
-        <span className="auth-stamp">self-hosted · markdown · git</span>
-      </aside>
-      <div className="auth-main">
-        <div className="card auth-card">
-          <h2>{t(isRegister ? 'create_account' : 'log_in')}</h2>
-          {error && <div className="auth-error">{error}</div>}
+        </p>
+        <div className="auth-body">
+          <h1>{t(isRegister ? 'register_subtitle' : 'login_subtitle')}</h1>
+          {error && (
+            <div className="auth-error" role="alert">
+              {error}
+            </div>
+          )}
           <form onSubmit={onSubmit}>
             <label className="field-label" htmlFor="email">
               {t('email')}
@@ -52,6 +53,7 @@ export default function Login({ mode = 'login' }) {
               className="field"
               id="email"
               type="email"
+              autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -64,6 +66,7 @@ export default function Login({ mode = 'login' }) {
               className="field"
               id="password"
               type="password"
+              autoComplete={isRegister ? 'new-password' : 'current-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -73,22 +76,18 @@ export default function Login({ mode = 'login' }) {
             </button>
           </form>
           <p className="auth-switch">
-            {isRegister ? (
-              <>
-                {t('register_switch_q')} <Link to="/login">{t('log_in')}</Link>
-              </>
-            ) : (
-              <>
-                {t('login_switch_q')} <Link to="/register">{t('create_an_account')}</Link>
-              </>
-            )}
+            {t(isRegister ? 'register_switch_q' : 'login_switch_q')}{' '}
+            <Link to={isRegister ? '/login' : '/register'}>
+              {t(isRegister ? 'log_in' : 'create_an_account')}
+            </Link>
           </p>
-          <div className="auth-lang sidebar-controls">
-            <LanguageToggle />
-            <ThemeToggle />
-          </div>
         </div>
-      </div>
+        <div className="auth-lang sidebar-controls">
+          <LanguageToggle />
+          <ThemeToggle />
+        </div>
+      </main>
+      <AuthMap />
     </div>
   )
 }

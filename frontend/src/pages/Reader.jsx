@@ -7,19 +7,24 @@ import { newPagePath, pagePath, wsPath } from '../routes.js'
 import { useToast } from '../components/Toast.jsx'
 import { useConfirm } from '../components/ConfirmDialog.jsx'
 import Markdown from '../components/Markdown.jsx'
+import LocalMap from '../components/LocalMap.jsx'
+import PageMeta from '../components/PageMeta.jsx'
 import PageReminders from '../components/PageReminders.jsx'
 import Toc from '../components/Toc.jsx'
 import KnowledgeConnections from '../components/KnowledgeConnections.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { DocumentSkeleton } from '../components/Skeleton.jsx'
 import { closeOnEscape } from '../components/Sidebar.jsx'
+import { documentType, tone } from '../documentType.js'
+import { sinTituloRepetido } from '../localMap.js'
 import { useDocumentTitle } from '../useDocumentTitle.js'
 
 // A page's reading view. /api/pages/{slug}/view brings content, breadcrumbs, children,
 // backlinks and related pages in one call.
 export default function Reader() {
   const { slug } = useParams()
-  const { ws, pages, pagesReady, pagesError, reloadPages, setTitleOffscreen } = useOutletContext()
+  const { ws, pages, pagesReady, pagesError, graph, reloadPages, setTitleOffscreen } =
+    useOutletContext()
   const { t } = useI18n()
   const navigate = useNavigate()
   const toast = useToast()
@@ -197,13 +202,15 @@ export default function Reader() {
     navigate(wsPath(ws))
   }
 
+  const content = sinTituloRepetido(view.content, view.title)
+  const tipo = documentType(view.content)
   const updatedDate = view.updated_at ? view.updated_at.slice(0, 16).replace('T', ' ') : ''
   const editor = view.updated_by_name || view.updated_by_email
 
   return (
     <div className="page-wrap" ref={wrapRef}>
-      <article className="page">
-        <header className="page-header">
+      <header className="page-header">
+        <div className="page-header-top">
           <nav className="breadcrumbs" aria-label="Breadcrumb">
             <Link to={wsPath(ws)}>{t('home')}</Link>
             {view.breadcrumbs.map((crumb) => (
@@ -219,81 +226,68 @@ export default function Reader() {
             </span>
             <span className="crumb-current">{view.title}</span>
           </nav>
-
-          <h1 ref={titleRef}>{view.title}</h1>
-
-          {/* A drawing's title block: the page's coordinates, one cell each. */}
-          <dl className="titleblock">
-            <div>
-              <dt>{t('page_label')}</dt>
-              <dd>{slug}</dd>
-            </div>
-            <div>
-              <dt>{t('updated')}</dt>
-              <dd>{updatedDate}</dd>
-            </div>
-            {editor && (
-              <div>
-                <dt>{t('by')}</dt>
-                <dd>{editor}</dd>
-              </div>
-            )}
-          </dl>
-
-          <div className="page-header-foot">
-            <div className="page-actions">
-              <Link className="btn btn-sm btn-primary" to={pagePath(ws, slug, '/edit')}>
-                {t('edit')}
-              </Link>
-              <Link className="btn btn-sm" to={newPagePath(ws, slug)}>
-                {t('new_subpage')}
-              </Link>
-              <Link className="btn btn-sm" to={pagePath(ws, slug, '/history')}>
-                {t('history')}
-              </Link>
-              <span
-                className="page-actions-more"
-                ref={menuRef}
-                onKeyDown={(e) => closeOnEscape(e, menuOpen, setMenuOpen)}
+          <div className="page-actions">
+            <Link className="btn btn-sm btn-primary" to={pagePath(ws, slug, '/edit')}>
+              {t('edit')}
+            </Link>
+            <Link className="btn btn-sm" to={newPagePath(ws, slug)}>
+              {t('new_subpage')}
+            </Link>
+            <Link className="btn btn-sm" to={pagePath(ws, slug, '/history')}>
+              {t('history')}
+            </Link>
+            <span
+              className="page-actions-more"
+              ref={menuRef}
+              onKeyDown={(e) => closeOnEscape(e, menuOpen, setMenuOpen)}
+            >
+              <button
+                className="btn btn-sm"
+                type="button"
+                aria-label={t('page_actions')}
+                title={t('page_actions')}
+                aria-expanded={menuOpen}
+                aria-controls="page-actions-menu"
+                onClick={() => setMenuOpen((v) => !v)}
               >
-                <button
-                  className="btn btn-sm"
-                  type="button"
-                  aria-label={t('page_actions')}
-                  title={t('page_actions')}
-                  aria-expanded={menuOpen}
-                  aria-controls="page-actions-menu"
-                  onClick={() => setMenuOpen((v) => !v)}
-                >
-                  <MoreHorizontal size={14} />
+                <MoreHorizontal size={14} />
+              </button>
+              <div
+                id="page-actions-menu"
+                className={'avatar-menu' + (menuOpen ? ' open' : '')}
+                inert={!menuOpen}
+              >
+                <button className="avatar-menu-item" type="button" onClick={exportarPdf}>
+                  {t('export_pdf')}
                 </button>
-                <div
-                  id="page-actions-menu"
-                  className={'avatar-menu' + (menuOpen ? ' open' : '')}
-                  inert={!menuOpen}
+                <button className="avatar-menu-item" type="button" onClick={descargarMarkdown}>
+                  {t('download_md')}
+                </button>
+                <button
+                  className="avatar-menu-item avatar-menu-item--danger"
+                  type="button"
+                  onClick={onDelete}
+                  disabled={deleting}
                 >
-                  <button className="avatar-menu-item" type="button" onClick={exportarPdf}>
-                    {t('export_pdf')}
-                  </button>
-                  <button className="avatar-menu-item" type="button" onClick={descargarMarkdown}>
-                    {t('download_md')}
-                  </button>
-                  <button
-                    className="avatar-menu-item avatar-menu-item--danger"
-                    type="button"
-                    onClick={onDelete}
-                    disabled={deleting}
-                  >
-                    {t('delete')}
-                  </button>
-                </div>
-              </span>
-            </div>
+                  {t('delete')}
+                </button>
+              </div>
+            </span>
           </div>
-        </header>
+        </div>
+        {tipo && (
+          <span className="page-type" data-tone={tone(tipo)}>
+            <span className="type-dot" aria-hidden="true" />
+            {tipo}
+          </span>
+        )}
+        <h1 ref={titleRef}>{view.title}</h1>
+        <PageMeta slug={slug} updated={updatedDate} editor={editor} />
+      </header>
 
-        {view.content.trim() ? (
-          <Markdown ref={proseRef} text={view.content} ws={ws} slugs={slugSet} />
+      <article className="page">
+        {content.trim() ? (
+          <Markdown ref={proseRef} text={content} ws={ws} slugs={slugSet} />
         ) : (
           <div className="prose" ref={proseRef}>
             <p className="muted">{t('empty_page')}</p>
@@ -328,7 +322,11 @@ export default function Reader() {
 
         <KnowledgeConnections key={ws + '/' + slug} ws={ws} slug={slug} pages={pages} />
         <PageReminders ws={ws} slug={slug} />
+      </article>
 
+      <aside className="map-panel" aria-label={t('related')}>
+        <LocalMap ws={ws} slug={slug} title={view.title} graph={graph} backlinks={view.backlinks} />
+        <Toc proseRef={proseRef} wrapRef={wrapRef} content={content} />
         {(view.backlinks.length > 0 || view.related.length > 0) && (
           <section className="relations">
             {view.backlinks.length > 0 && (
@@ -369,9 +367,7 @@ export default function Reader() {
             )}
           </section>
         )}
-      </article>
-
-      <Toc proseRef={proseRef} wrapRef={wrapRef} content={view.content} />
+      </aside>
     </div>
   )
 }

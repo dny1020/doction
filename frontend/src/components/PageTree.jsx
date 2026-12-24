@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ChevronRight } from 'lucide-react'
 import { useI18n } from '../i18n.jsx'
 import { pagePath } from '../routes.js'
+import { tone } from '../documentType.js'
 import PageActions from './PageActions.jsx'
 
 // The sidebar's page tree, rebuilt from the API's flat DFS list with `depth`. Collapsed
@@ -51,7 +52,7 @@ function pathTo(nodes, slug, trail = []) {
   return null
 }
 
-export default function PageTree({ ws, pages, activeSlug, onReload }) {
+export default function PageTree({ ws, pages, types, activeSlug, onReload }) {
   const { t } = useI18n()
   const [collapsed, setCollapsed] = useState(() => new Set())
   const [focusSlug, setFocusSlug] = useState(null)
@@ -173,12 +174,18 @@ export default function PageTree({ ws, pages, activeSlug, onReload }) {
               role="treeitem"
               aria-level={level}
               aria-selected={node.slug === activeSlug}
+              aria-current={node.slug === activeSlug ? 'page' : undefined}
               aria-expanded={hasChildren ? open : undefined}
               tabIndex={focused ? 0 : -1}
               className={node.slug === activeSlug ? 'active' : undefined}
               title={node.title}
               onFocus={() => setFocusSlug(node.slug)}
             >
+              <span
+                className="type-dot"
+                data-tone={tone(types.get(node.slug))}
+                aria-hidden="true"
+              />
               {etiqueta}
             </Link>
             <PageActions page={node} pages={pages} onDone={onReload} tabIndex={focused ? 0 : -1} />

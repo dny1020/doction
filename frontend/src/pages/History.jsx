@@ -62,7 +62,7 @@ export default function History() {
   }
 
   return (
-    <div className="page-wrap">
+    <div className="page-wrap page-wrap--plain">
       <article className="page">
         <header className="page-header">
           <nav className="breadcrumbs" aria-label="Breadcrumb">
@@ -78,7 +78,7 @@ export default function History() {
           </nav>
           <h1>{t('history')}</h1>
           <div className="page-actions">
-            <Link className="btn" to={pagePath(ws, slug)}>
+            <Link className="btn btn-ghost" to={pagePath(ws, slug)}>
               {title}
             </Link>
           </div>

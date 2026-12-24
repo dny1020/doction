@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, NavLink, useNavigate, useParams } from 'react-router'
 import {
   Activity,
   Bell,
@@ -28,7 +28,15 @@ import { TreeSkeleton } from './Skeleton.jsx'
 
 // Brand, workspace picker, live search, page tree, new-page button, and at the bottom
 // the theme toggle and user menu.
-export default function Sidebar({ ws, pages, pagesReady, pagesError, onReload, onCollapse }) {
+export default function Sidebar({
+  ws,
+  pages,
+  types,
+  pagesReady,
+  pagesError,
+  onReload,
+  onCollapse,
+}) {
   const { user, logout } = useAuth()
   const { t } = useI18n()
   const navigate = useNavigate()
@@ -127,6 +135,7 @@ export default function Sidebar({ ws, pages, pagesReady, pagesError, onReload, o
               aria-controls="ws-menu"
               onClick={() => setWsOpen(!wsOpen)}
             >
+              <span className="ws-swatch" aria-hidden="true" />
               <span className="ws-trigger-label">{active ? active.name : '—'}</span>
               <ChevronsUpDown className="ws-trigger-icon lucide" size={15} />
             </button>
@@ -205,9 +214,34 @@ export default function Sidebar({ ws, pages, pagesReady, pagesError, onReload, o
         )}
       </div>
 
+      <nav className="side-links" aria-label="Workspace">
+        <NavLink className="side-link" to={wsPath(ws, '/reminders')}>
+          <Bell className="lucide" size={16} /> {t('reminders')}
+        </NavLink>
+        <NavLink className="side-link" to={wsPath(ws, '/graph')}>
+          <Share2 className="lucide" size={16} /> {t('graph')}
+        </NavLink>
+        <NavLink className="side-link" to={wsPath(ws, '/tags')}>
+          <Hash className="lucide" size={16} /> {t('tags')}
+        </NavLink>
+        <NavLink className="side-link" to={wsPath(ws, '/health')}>
+          <Activity className="lucide" size={16} /> {t('health')}
+        </NavLink>
+      </nav>
+
       {results === null && (
         <>
-          <div className="eyebrow">{t('pages')}</div>
+          <div className="sidebar-group">
+            <span className="eyebrow">{t('pages')}</span>
+            <Link
+              className="icon-btn"
+              to={newPagePath(ws)}
+              aria-label={t('new_page')}
+              title={t('new_page')}
+            >
+              <Plus className="lucide" size={16} />
+            </Link>
+          </div>
           <nav className="page-list">
             {pagesError ? (
               <p className="muted" role="alert">
@@ -219,7 +253,13 @@ export default function Sidebar({ ws, pages, pagesReady, pagesError, onReload, o
             ) : !pagesReady ? (
               <TreeSkeleton />
             ) : pages.length > 0 ? (
-              <PageTree ws={ws} pages={pages} activeSlug={activeSlug} onReload={onReload} />
+              <PageTree
+                ws={ws}
+                pages={pages}
+                types={types}
+                activeSlug={activeSlug}
+                onReload={onReload}
+              />
             ) : (
               <p className="muted">{t('no_pages_yet')}</p>
             )}
@@ -228,23 +268,6 @@ export default function Sidebar({ ws, pages, pagesReady, pagesError, onReload, o
       )}
 
       <div className="sidebar-foot">
-        <div className="side-links">
-          <Link className="side-link" to={wsPath(ws, '/reminders')}>
-            <Bell className="lucide" size={15} /> {t('reminders')}
-          </Link>
-          <Link className="side-link" to={wsPath(ws, '/graph')}>
-            <Share2 className="lucide" size={15} /> {t('graph')}
-          </Link>
-          <Link className="side-link" to={wsPath(ws, '/tags')}>
-            <Hash className="lucide" size={15} /> {t('tags')}
-          </Link>
-          <Link className="side-link" to={wsPath(ws, '/health')}>
-            <Activity className="lucide" size={15} /> {t('health')}
-          </Link>
-        </div>
-        <Link className="new-btn" to={newPagePath(ws)}>
-          <Plus className="lucide" size={15} /> {t('new_page')}
-        </Link>
         <div className="sidebar-user">
           <div className="sidebar-controls">
             <LanguageToggle />

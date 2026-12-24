@@ -1,480 +1,418 @@
 # Visual system
 
-This document describes the design **as implemented**, not as intended. Every value
-here is in `app/static/style.css` and can be verified by reading it. When the two
-disagree, the defect is in this document before it is in the stylesheet.
-
-Concept: **a drafting set**. Each workspace is a sheet of blueprint in its own colour; the
-navigation is drawn on that sheet, with a fine grid, and the document rests on drafting
-paper beside it. Pages carry what a drawing carries: a title block with their coordinates,
-numbered sections, registration marks on the corners. Diazo yellow marks where you are, in
-every workspace. The colour is information: it tells you which workspace you are in before
-you read a word.
+**Status: implemented in the application.** The documentation site still uses the previous system.
 
 ---
 
-## 1. Intent
+## 1. Philosophy and identity
 
-doction should feel like a quality technical knowledge system, not a dashboard and not
-a generic notes app.
+doction is a knowledge base an engineer writes in and an agent reads through an API. The
+interface is **a sheet you read beside the map of what it connects to**, not a dashboard.
 
-### Principles
+The identity rests on **three voices**, so a reader always knows what kind of thing they see:
 
-1. The document is the visual protagonist; the sheet frames it and never competes.
-2. Colour means something: the workspace's hue is where you are, the mark is "you are
-   here". Nothing is coloured only to be colourful.
-3. The canvas behind a document is flat. The grid belongs to the sheet, never to paper.
-4. Depth is drawn, not blurred: a line, a hard offset shadow, a registration mark.
-5. Technical content uses monospace, controlled density, and restrained color.
-6. Design neither adds nor removes functionality, routes, panels, or information.
-
-### Anti-patterns
-
-Do not implement gradients, glows, blurred or layered soft shadows, glassmorphism, noise
-over paper, gradient text, icon tiles above every heading, cards inside cards, pills
-except genuinely round ones, "AI" or "MCP" labels as decoration, invented panels or
-metrics, neon graphs, or imitations of Notion, GitBook, Obsidian, or Linear.
-
----
-
-## 2. Color
-
-All color goes through `oklch()`. Contrast ratios are always measured against the
-**worst** surface the token appears on, never against the page: a value measured only
-against the canvas passes review and then fails on a row with the pointer over it. Every
-ratio below is the minimum over the six workspace tones.
-
-### The workspace's hue
-
-`--ws-h` and `--ws-c` are set on `<html>` by `frontend/src/workspaceTone.js`, from the
-active workspace's slug, so a workspace keeps its colour on every device without anything
-stored. With no workspace (login, register) the stylesheet's default stays: prussian, the
-brand's own.
-
-| Tone | `--ws-h` | `--ws-c` |
+| Voice | Face | What it sets |
 |---|---|---|
-| prussian | 258 | 0.085 |
-| petrol | 215 | 0.050 |
-| indigo | 285 | 0.085 |
-| plum | 335 | 0.085 |
-| forest | 155 | 0.065 |
-| tile | 30 | 0.085 |
+| Written | Source Serif 4 | the document: titles and prose a person wrote |
+| Interface | Manrope | navigation, controls, messages, every non-document screen |
+| Machine | JetBrains Mono | code, slugs, hashes, timestamps, tags, counts |
 
-Petrol and forest carry less chroma because at 0.085 the sheet and the accent leave sRGB.
-Six is the size of the set on purpose: enough to tell workspaces apart, few enough that each
-one was measured.
+The one memorable element is **the page's map**: every page is read beside a live drawing of
+its own connections, coloured by what each page is.
 
-### Light theme
+Principles:
+
+1. The document is the protagonist. Nothing around it has more contrast than it does.
+2. Hierarchy comes from type and space first, a line second, a surface third, a shadow last.
+3. Colour is information: a page's type, something clickable, or a state.
+4. Density follows the task: airy to read, compact to navigate and manage.
+5. A redesign adds or removes no functionality.
+
+## 2. Direction and rationale
+
+**Sheets on mist, with the map in view.** Editorial minimalism remains the base (scores below).
+A first version stopped there and was rejected: correct, but pale, and it hid the connections
+that make a wiki a second brain. This one adds three opaque layers (mist, sheet, map) and a
+colour per page type. No translucency and no neumorphic relief. Scored 1 (poor) to 5:
+
+| Criterion | A Editorial | B Glass | C Soft/Neumorphic | D Hybrid |
+|---|---|---|---|---|
+| Legibility | 5 | 2 | 2 | 4 |
+| Information density | 4 | 3 | 2 | 3 |
+| Accessibility | 5 | 2 | 1 | 3 |
+| Coherence | 5 | 3 | 3 | 3 |
+| Rendering cost | 5 | 2 | 4 | 3 |
+| Fit for a knowledge base | 5 | 2 | 2 | 4 |
+| Maintainability | 5 | 2 | 2 | 3 |
+
+- **B** makes contrast depend on whatever scrolls behind a panel, so it cannot be measured.
+- **C** separates controls by soft shadows that fail 3:1 and vanish in forced-colours mode.
+- **D** needs a rule for when a surface is translucent; no screen here needs one.
+
+Floating layers (menu, popover, dialog, palette) keep one soft shadow. That is elevation, not
+a second style.
+
+What the previous system kept or lost, and why:
+
+| Decision | Verdict | Reason |
+|---|---|---|
+| Six workspace hues, derived from slug | reduce to the switcher's swatch | the palette now encodes page type; two hue systems would compete |
+| `oklch()` tokens, contrast measured on the worst ground | keep | it is the method |
+| Self-hosted fonts, no external request | keep | LAN/VPN deployment |
+| Mono only for machine values | keep | now one of the three voices |
+| Flat canvas, no pure white | keep | |
+| Dark sheet with 16px grid | drop | the highest-contrast thing on screen was the navigation |
+| Document card with registration marks | drop | a box around the only content adds nothing |
+| Hard yellow offset shadow, lift and press | drop | loud on every screen; fought the accent |
+| H2 counter `01 02 03` | drop | invents a sequence the content does not have |
+| Uppercase tracked labels | drop | mixed with sentence case across screens |
+| Diazo yellow as "you are here" | drop from the UI | below 3:1 on light ground; stays in the brand icon |
+| 16px sans body | replace with 18px serif | long-form reading |
+
+## 3. Colour and semantic tokens
+
+All colour is `oklch()`; no literal colour outside the token blocks. `--ws-h` / `--ws-c` come
+from `workspaceTone.js` and feed only `--swatch`.
 
 ```css
 :root {
-  --ws-h: 258;  --ws-c: 0.085;
+  /* The workspace's hue, set on <html> by workspaceTone.js: only the switcher's swatch uses it. */
+  --ws-h: 258;
+  --ws-c: 0.085;
+  --swatch: oklch(0.55 calc(var(--ws-c) + 0.06) var(--ws-h));
 
-  /* Surfaces: drafting paper, never pure white */
-  --background:     oklch(0.975 0.004 90);
-  --surface:        oklch(0.992 0.003 90);
-  --surface-muted:  oklch(0.950 0.010 95);
-  --surface-inset:  oklch(0.925 0.014 93);
-  --nav-bg:         oklch(0.32 var(--ws-c) var(--ws-h));   /* the sheet */
+  /* Mist behind, sheets on top. */
+  --background:     oklch(0.922 0.014 252);
+  --surface:        oklch(0.996 0.001 250);
+  --surface-muted:  oklch(0.965 0.007 250);
+  --surface-inset:  oklch(0.950 0.010 252);
 
-  /* Ink: warm neutral grey */
-  --ink:        oklch(0.244 0.027 96);
-  --ink-strong: oklch(0.190 0.010 100);
-  --ink-muted:  oklch(0.433 0.018 99);
-  --ink-subtle: oklch(0.490 0.012 97);   /* 4.5:1 on --surface-inset */
+  --nav-bg:     var(--background);
+  --nav-hover:  oklch(0.950 0.010 252);
+  --nav-active: var(--surface);
 
-  /* Accent: the workspace's hue, for what gets clicked and what gets read */
-  --accent:      oklch(0.45 calc(var(--ws-c) + 0.025) var(--ws-h));  /* ≥5.7:1 on inset */
-  --accent-soft: oklch(0.935 0.030 var(--ws-h));
-  --accent-ring: oklch(0.45 calc(var(--ws-c) + 0.025) var(--ws-h) / 0.60);
+  --ink:        oklch(0.242 0.030 259);
+  --ink-strong: var(--ink);
+  --ink-muted:  oklch(0.440 0.035 258);
+  --ink-subtle: oklch(0.464 0.035 258);
+  --ink-on-accent:   oklch(0.996 0.001 250);
+  /* Ink on the avatar's identity colour, which does not follow the theme. */
+  --ink-on-identity: oklch(0.985 0.002 265);
 
-  /* The mark: diazo yellow, the same everywhere */
-  --mark:    oklch(0.88 0.14 95);
-  --on-mark: oklch(0.22 0.02 258);
+  --border-subtle:  oklch(0.888 0.017 254);
+  --border-default: oklch(0.590 0.030 256);
 
-  /* Lines */
-  --border-subtle:  oklch(0.885 0.007 97);
-  --border-default: oklch(0.620 0.012 97);  /* 3:1, delimits controls */
+  --accent:       oklch(0.467 0.201 268);
+  --accent-hover: oklch(0.400 0.180 268);
+  --accent-soft:  oklch(0.935 0.030 268);
+  --accent-ring:  var(--accent);
 
-  /* Composite surfaces */
-  --callout-bg:     oklch(0.975 0.030 95);
-  --code-inline-bg: oklch(0.945 0.020 var(--ws-h));
-  --code-bg:        oklch(0.25 calc(var(--ws-c) * 0.75) var(--ws-h));
+  /* What a page is (documentType.js). Always beside a name or a label. */
+  --type-blue:   oklch(0.467 0.201 268);
+  --type-teal:   oklch(0.503 0.087 182);
+  --type-amber:  oklch(0.525 0.120 58);
+  --type-violet: oklch(0.497 0.175 305);
+  --type-red:    oklch(0.519 0.165 14);
+  --type-none:   oklch(0.560 0.030 256);
+
+  --danger:      oklch(0.500 0.180 20);
+  --danger-soft: oklch(0.930 0.035 20);
+  --ok-soft:     oklch(0.960 0.030 160);
+  --warning:     oklch(0.525 0.120 58);
+  --mark:        oklch(0.920 0.110 95);   /* search-match highlight */
+  --callout-bg:  oklch(0.965 0.007 250);
+
+  --code-bg:     oklch(0.258 0.046 264);
+  --code-text:   oklch(0.930 0.025 264);
+  --code-muted:  oklch(0.760 0.035 260);
+  --code-string: oklch(0.850 0.090 182);
+  --code-number: oklch(0.830 0.100 70);
+
+  --scrim: oklch(0.20 0.012 265 / 0.45);
 }
-```
 
-White on the accent (the primary button) is ≥6.8:1; the accent on its own soft tint is
-≥5.9:1.
-
-### Dark theme
-
-The selector is `[data-theme="dark"]` on `<html>`, **not** `.dark`: the theme toggle,
-`index.html`'s anti-flash script, and Preferences all depend on it.
-
-```css
 [data-theme="dark"] {
-  /* Night paper, tinted by the workspace's hue at chroma ≤0.024 */
-  --background:     oklch(0.200 0.015 var(--ws-h));
-  --surface:        oklch(0.235 0.020 var(--ws-h));
-  --surface-inset:  oklch(0.290 0.024 var(--ws-h));
-  --nav-bg:         oklch(0.17 calc(var(--ws-c) * 0.55) var(--ws-h));
+  --background:     oklch(0.199 0.027 261);
+  --surface:        oklch(0.255 0.032 260);
+  --surface-muted:  oklch(0.296 0.037 260);
+  --surface-inset:  oklch(0.317 0.043 262);
 
-  --ink:        oklch(0.920 0.006 255);
-  --ink-subtle: oklch(0.735 0.008 255);   /* ≥5.9:1 on --surface-inset */
+  --nav-hover:  oklch(0.255 0.032 260);
+  --nav-active: oklch(0.317 0.043 262);
 
-  --accent:      oklch(0.80 0.09 var(--ws-h));   /* ≥7.3:1 on inset */
-  --accent-soft: oklch(0.32 0.045 var(--ws-h));
+  --ink:        oklch(0.945 0.013 260);
+  --ink-muted:  oklch(0.790 0.028 258);
+  --ink-subtle: oklch(0.753 0.031 258);
+  --ink-on-accent: oklch(0.220 0.035 264);
 
-  --border-subtle:  oklch(0.320 0.025 var(--ws-h));
-  --border-default: oklch(0.560 0.035 var(--ws-h));  /* ≥3.0:1 on inset */
-  --callout-bg:     oklch(0.270 0.030 90);
-  --code-bg:        oklch(0.15 calc(var(--ws-c) * 0.5) var(--ws-h));
+  --border-subtle:  oklch(0.350 0.039 261);
+  --border-default: oklch(0.610 0.040 260);
+
+  --accent:       oklch(0.777 0.113 272);
+  --accent-hover: oklch(0.840 0.080 272);
+  --accent-soft:  oklch(0.340 0.070 270);
+
+  --type-blue:   oklch(0.777 0.113 272);
+  --type-teal:   oklch(0.794 0.095 182);
+  --type-amber:  oklch(0.806 0.118 70);
+  --type-violet: oklch(0.788 0.119 308);
+  --type-red:    oklch(0.794 0.121 11);
+  --type-none:   oklch(0.680 0.030 258);
+
+  --danger:      oklch(0.794 0.121 11);
+  --danger-soft: oklch(0.330 0.070 11);
+  --ok-soft:     oklch(0.340 0.050 170);
+  --warning:     oklch(0.806 0.118 70);
+  --mark:        oklch(0.450 0.080 95);
+  --callout-bg:  oklch(0.296 0.037 260);
+
+  --code-bg:     oklch(0.191 0.027 261);
+
+  --scrim: oklch(0.10 0.008 265 / 0.62);
 }
 ```
 
-### The mark says "you are here"
+`frontend/src/contraste.test.js` reads these values from the stylesheet and fails below 4.5:1
+for text, 3:1 for control borders and untyped dots, or outside sRGB. It is the source for
+ratios; none are copied here.
 
-The accent is the interactive hue: links, primary actions, focus, inline code, the table of
-contents' active rule. The mark has the other job. It is the 3px rule on the active page in
-the tree, the rule beside a note, the primary button's offset shadow, the brand glyph on the
-sheet, and the strings in a code block. It is the same yellow in every workspace and both
-themes, so "you are here" reads the same everywhere.
+**Page types.** Eleven types share five colours, mapped in `documentType.js`. The colour always
+sits beside a name or the type's label.
 
-On paper the mark measures well below 3:1, so it **never carries text there**: it is a rule
-or a shadow beside something already said. On the sheet it passes as text (8.9:1), which is
-why the brand glyph and the sign-in button can use it.
+| Tone | Types |
+|---|---|
+| blue | Service |
+| teal | Project, Person, Conversation |
+| amber | Runbook, Task |
+| violet | Decision, Concept, Research |
+| red | Incident, Event |
+| none | no type, or a page beyond the graph's 300-node limit |
 
----
+## 4. Typography
 
-## 3. Typography
-
-Two families, self-hosted at `app/static/vendor/fonts/`. doction is served on a LAN,
-over a VPN, and sometimes with no route to the internet, so a request to a CDN would
-fail exactly where it's used most.
-
-```css
---font-ui:      'Manrope', 'Inter', system-ui, -apple-system, sans-serif;
---font-display: var(--font-ui);
---font-mono:    'JetBrains Mono', ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
---font-data:    var(--font-mono);
-```
-
-- **Manrope** — everything that is not code or data, titles included. Vendored at 400,
-  500 and 600.
-- **JetBrains Mono** — code, paths, shortcuts, timestamps, metadata, section numbers and
-  table headers. Never a sentence. That rule is what makes the app read as documentation
-  rather than as an application with content inside it.
-
-`Inter` appears in the stack but **is not vendored**: the real fallback is `system-ui`.
-
-### Scale
+Source Serif 4 (OFL), vendored woff2, latin and latin-ext: 400, 400 italic, 600.
+Manrope 400/500/600 and JetBrains Mono 400/500 unchanged.
 
 ```css
---text-xs:   0.6875rem;  /* 11px — metadata */
---text-sm:   0.75rem;    /* 12px */
---text-base: 0.875rem;   /* 14px — interface */
---text-nav:  0.8125rem;  /* 13px — navigation */
---text-md:   1rem;       /* 16px — document body */
---text-lg:   1.125rem;   /* 18px */
---text-xl:   1.375rem;   /* 22px */
---text-2xl:  1.75rem;    /* 28px */
---text-3xl:  2.25rem;    /* 36px */
---text-4xl:  3.25rem;    /* 52px — landing hero only */
+--font-read: 'Source Serif 4', Charter, 'Iowan Old Style', Georgia, serif;
+--font-ui:   'Manrope', system-ui, -apple-system, sans-serif;
+--font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
 ```
 
-| Element | Family | Size | Line height |
-|---|---|---|---|
-| Page title | interface, 600 | 28px | 1.2 |
-| Document H1 | interface, 600 | 28px | 1.2 |
-| H2 | interface, 600 | 22px | 1.3 |
-| H3 | interface, 600 | 16px | 1.45 |
-| Document body | interface | 16px | 1.78 |
-| Interface | interface | 14px | 1.45 |
-| Navigation | interface | 13px | 1.3 |
-| Metadata, title block, table header | data | 11px | 1.45 |
+| Role | Face | Size / line | Weight | Tracking |
+|---|---|---|---|---|
+| Document title | read | 36 / 1.15 (28 under 820px) | 600 | −0.015em |
+| Prose H1 | read | 30 / 1.2 | 600 | −0.01em |
+| Prose H2 | read | 24 / 1.3 | 600 | −0.005em |
+| Prose H3 | read | 19 / 1.4 | 600 | 0 |
+| Prose body | read | 18 / 1.65 (17 under 820px) | 400 | 0 |
+| Screen title (Tags, Health, Settings…) | ui | 24 / 1.25 | 600 | −0.02em |
+| Section heading | ui | 16 / 1.4 | 600 | 0 |
+| Interface | ui | 14 / 1.45 | 400, 500 on controls | 0 |
+| Navigation | ui | 13 / 1.35 | 400, 600 active | 0 |
+| Label, group heading, table header | ui | 12 / 1.4 | 600 | 0 |
+| Machine values | mono | 12 / 1.45 | 400 | 0 |
 
-Weight 400 for text, 500 for controls and navigation, 600 for titles, headings and the
-active page. The landing hero is the one place set at 700.
+Scale tokens: `--text-sm` 12, `-nav` 13, `-base` 14, `-md` 16, `-read` 18, `-lg` 19,
+`-xl` 24, `-2xl` 30, `-3xl` 36. `--text-4xl` 52 is for the docs landing only.
 
-Tracking tightens with size: −0.025em on the page title and document H1, −0.015em on H2
-and H3, −0.035em on the hero.
-
----
-
-## 4. Grid
-
-```css
---sidebar-width:      280px;
---toc-width:          208px;
---topbar-height:       56px;
---document-max-width: 760px;   /* reading measure */
---page-card-width:    960px;   /* the card, at most */
---document-gutter:     72px;
---shell-max-width:   1720px;
-```
-
-```text
-Viewport
-├── Fixed sidebar (the sheet): 280px, pinned to the edge
-└── Main area
-    ├── Top bar: 56px
-    └── Document zone (max. 1720px)
-        ├── Left margin: 72px
-        ├── Document card: max. 960px
-        ├── Gap: 40px
-        ├── Table of contents: 208px
-        └── Right margin: 24px
-```
-
-Composition rules:
-
-- The sidebar **anchors to the window's edge**. The 1720px cap limits the content, not
-  the shell.
-- Content **starts** 72px from the side. Centering it would make the margin depend on
-  the window's width.
-- Below 1120px the table of contents is hidden.
-- The document sits on one paper card (`.page`): a 1px `--border-subtle` line, 3px radius,
-  32px by 48px of padding (20 by 16 under 820px), no shadow, and a 2px accent
-  registration mark on its top-left and bottom-right corners.
-
----
+Rules: sentence case everywhere (no `text-transform: uppercase`); 11px is the floor;
+`button, input, select, textarea { font: inherit; }` globally; inline code is `0.85em` mono;
+tables inside prose use `--font-ui` at 14px with tabular figures.
 
 ## 5. Spacing
 
-A 4px base, plus one optical step below it.
+4px base: `--space-0` 2, `1` 4, `2` 8, `3` 12, `4` 16, `5` 20, `6` 24, `8` 32, `10` 40,
+`12` 48, `16` 64, `20` 80, `24` 96 (only those in use are declared). `--space-7/9/14` are retired (to 8, 10, 12).
+
+Prose: 1.1em between blocks; 48 above H2, 32 above H3, 12 below any heading.
+Management screens: 24 between sections, 8 from heading to content, rows 40 high.
+
+## 6. Layout and grid
 
 ```css
---space-0:  2px;   --space-1:  4px;   --space-2:  8px;   --space-3: 12px;
---space-4: 16px;   --space-5: 20px;   --space-6: 24px;   --space-7: 28px;
---space-8: 32px;   --space-9: 36px;   --space-12: 48px;  --space-14: 56px;
---space-10: 40px;  --space-16: 64px;  --space-20: 80px;  --space-24: 96px;
+--sidebar-width: 256px;
+--map-width:     380px;
+--gap:            10px;    /* mist between sheets */
+--measure:        42rem;   /* the document column */
+--wide:           52rem;   /* history, placeholders */
+--screen-width:   56rem;   /* management screens */
+--topbar-height:  48px;
 ```
 
-Document rhythm: 56px above an H2, 36px above an H3, 24px below a paragraph, 28px
-around a code block or a note.
-
----
-
-## 6. Radius, borders and shadows
-
-```css
---radius-xs: 2px;   --radius-sm: 2px;   --radius-md: 3px;   --radius-lg: 3px;
---radius-xl: 4px;   --radius-pill: 999px;
-
---shadow-hard:       3px 3px 0 var(--mark);
---shadow-hard-press: 1px 1px 0 var(--mark);
---shadow-hard-lift:  4px 4px 0 var(--mark);
+```text
+Reading, ≥1200px
+┌─────────┬───────────────────────────┬───────────────┐
+│ sidebar │ breadcrumbs       actions │  map          │
+│ on mist │ ● Service                 │               │
+│  256    │ Title                     ├───────────────┤
+│         │ slug  updated  by         │ On this page  │
+│         │ prose, 42rem, centred     │ Referenced by │
+│         │                           │ Related       │
+└─────────┴───────────────────────────┴───────────────┘
 ```
 
-A drawing has almost square corners: controls 2px, cards and code 3px, modals 4px. The pill
-survives only on what's genuinely round: avatars and theme dots.
+- The document is centred in its sheet; management screens are left aligned.
+- The map panel is fixed and scrolls on its own; the document scrolls with the page.
+- The desktop top bar appears only when it has a title or the sidebar toggle to show.
+- The graph uses the full width.
 
-The primary button carries a **hard offset shadow** in the mark, never a blurred one, and
-presses into the sheet: it moves 2px and the shadow shrinks to 1px. On a pointer that can
-hover it lifts 1px the other way and the shadow grows to 4px. doction.site's primary button
-does the same. Menus, popovers and
-modals keep their soft floating shadows (`--shadow-1/2/3`); a card that rests on the page
-gets a line, not a shadow.
+## 7. Surfaces, borders, shadows
 
----
+| Level | Use | Background | Border | Shadow |
+|---|---|---|---|---|
+| 0 mist | page, sidebar | `--background` | none | none |
+| 1 sheet | main content, map panel | `--surface` | none | `--shadow-sheet` (none in dark) |
+| 2 well | maps, code, editor source, callouts | `--surface-muted`, `--surface-inset`, `--code-bg` | none or 1px subtle | none |
+| 3 floating | menu, popover, autocomplete, toast | `--surface` | 1px `--border-subtle` | `--shadow-float` |
+| 4 modal | dialog, palette, drawer | `--surface` | 1px `--border-subtle` | `--shadow-modal` |
 
-## 7. Material
+No other shadows, gradients or textures. In the dark theme tone alone separates the levels.
 
-The **canvas** is a flat tone: drafting paper in the light theme, night paper tinted by the
-workspace in the dark one, with nothing painted over it. The **sheet** — the sidebar, the
-sign-in panel, the documentation site's header and landing hero — carries a 16px drafting
-grid at 6% of its own ink. The grid never reaches the document, a table, a form, the editor
-or a modal.
+## 8. Radius
 
----
+`--radius-sm` 6 (inline code, tags, menu items), `--radius-md` 9 (controls, inputs, code
+blocks, rows), `--radius-lg` 12 (panels, menus, dialogs), `--radius-sheet` 16 (the two sheets
+only), `--radius-pill` 999 (avatars and dots). A child's radius is never larger than its
+parent's. Sheets lose radius and margin under 820px.
 
-## 8. Chrome
+## 9. Iconography
 
-Navigation is **the sheet** (`--nav-bg`): the workspace's hue, dark in both themes. A region
-that changes material redefines the palette's token *names* in its own scope rather than
-restating rules: `.sidebar, .auth-sheet` map `--ink`, `--ink-muted`, `--border-*`,
-`--surface*`, `--accent`, `--danger` and the rest onto `--sheet-*` values, so every shared
-component inside renders correctly on the sheet without a rule of its own. The menus that
-open inside the sidebar take the sheet's palette with them.
+lucide only. 16px in controls and rows, 18px in icon buttons, stroke 1.75. The brand glyph
+(`terminal`) keeps stroke 2.5. An icon without a visible label needs `aria-label` and a
+`title`. No icon tiles, no emoji as icons.
 
-Measured on the sheet's worst ground, the hovered row, in all six tones: ink ≥9.0:1, muted
-ink ≥5.4:1 (≥7.8:1 dark), control boundary ≥4.0:1 (≥3.4:1 dark).
+## 10. Navigation and sidebar
 
-The active page is a **filled row** with the mark's 3px rule on its left edge, weight 600
-and the strong ink, so colour never travels alone. Hover uses the same fill without the rule
-or the weight. The rule is drawn from its middle when a row becomes the current page.
+Top to bottom:
 
-### The brand mark
+1. Brand and collapse button.
+2. Workspace switcher, led by a 10px swatch at full workspace chroma
+   (`oklch(0.55 calc(var(--ws-c) + 0.06) var(--ws-h))`, clipped to sRGB), so identity does not
+   depend on the faint tint.
+3. Search field with its `/` shortcut (`⌘K` opens the palette).
+4. Workspace views as a single list: Reminders, Graph, Tags, Health.
+5. "Pages" group heading with a "New page" button on its right; then the tree (scrolls).
+6. Footer, one row: account menu, language, theme.
 
-The terminal glyph (`>_`, lucide `terminal`) is **the mark's yellow on the sheet**, in the
-sidebar, on the sign-in panel and in the documentation site's header. In a browser tab and
-on a home screen it is the same glyph on a prussian square, so it reads on light and dark
-tabs alike. SVGs used as images and PNGs cannot read custom properties, so those files carry
-the tokens' sRGB values: `#14325d` (the default sheet) and `#f4d660` (the mark). The
-manifest's colours are the sheet; the address bar follows the canvas, `#f8f7f4` light and
-`#12161d` dark.
+Rows are 32px (44px on coarse pointers), indent 16px per level. Current page or view:
+`--nav-active` fill, 2px `--accent` rule, weight 600, `aria-current="page"`. Row menus (⋯)
+show on hover and focus-within, always on coarse pointers. Long titles truncate with `title`.
 
-Everywhere it is drawn, the glyph has a 2.5 stroke: 22px in the sidebar, 26px on the sign-in
-panel, 24px in the docs header and the favicon. When the brand first appears, the prompt's
-cursor blinks twice and then holds.
+## 11. Buttons, inputs, menus, dialogs
 
----
+| Variant | Style | Use |
+|---|---|---|
+| primary | `--accent` fill, `--ink-on-accent` | one per view: the next step |
+| secondary | `--surface`, 1px `--border-default` | other actions |
+| quiet | no border, `--ink-muted`, hover `--surface-muted` | toolbars, row actions, icon buttons |
+| danger | `--danger` text and border; filled only in the confirm dialog | destructive |
 
-## 9. Document
+Height 32 (small 28, coarse hit area 44). No offset shadow, no translate.
+Inputs: height 36, `--border-default`, radius 6, label above in sentence case, error text in
+`--danger` below. Focus everywhere: `outline: 2px solid var(--accent-ring);
+outline-offset: 2px`. Prose links use an underline offset change plus the same outline.
+Selects and file inputs are styled to the same box; they stay native elements.
+Menus: 4px padding, 32px items, danger item last after a divider, arrow keys and Esc.
+Dialogs: max 440px, title states the action ("Delete page"), buttons repeat the verb, focus
+is trapped and returns to the opener.
 
-- A compact header inside the document's card: breadcrumbs, the title at 28px, the
-  **title block**, then the page's actions on the right, closed by a line. Edit is the
-  primary action; New subpage and History are visible beside it; Delete lives in the ⋯ menu
-  and is confirmed, so the irreversible action is never the easiest one to hit.
-- The **title block** is compact, unruled metadata: the slug, last update and editor.
-  Labels use the interface face in sentence case; values retain the data face. Under
-  820px each label and value share a line, keeping the content close to the title.
-- The document's first block begins within 160px of the top of the title. Its own top
-  margin is dropped, because the header already closes with a line.
-- The top bar shows the page title (on desktop) and its ⋯ menu (at every width) only after
-  the page's own title has scrolled under it. Until then it draws no bottom rule either.
-- Breadcrumbs in the data face, uppercase, 11px; the separator is the accent and
-  `aria-hidden`.
-- **H2 sections are numbered** `01`, `02`… in the data face and the accent, by a CSS
-  counter: a numbering that no markdown has to carry.
-- Links in the accent, underlined. A wikilink to a page that doesn't exist yet is painted
-  dim and dashed: something to be written, not an error.
-- No markdown section sits inside a container.
+## 12. Cards, panels, floating elements
 
-### Notes
+A card is allowed only when its content is a separate object with its own actions. Lists are
+ruled rows, not cards. Cards never nest. The reading view has no card: the sheet is the page itself.
+Command palette: 560px, input in `--font-ui` 16px, results with title, path or snippet in
+mono/muted, active row `--accent-soft`, footer with key hints.
 
-A 3px mark rule over a whisper of the same yellow, square corners, no italics.
+## 13. Reading and editing
 
-### Tables
+**Reading.** Breadcrumbs with Edit (primary), New subpage, History and ⋯ on the same line; the
+page's type; title; slug, updated and editor in one line; prose. A first H1 equal to the page
+title is not rendered, because the header already says it; the stored markdown is untouched.
+Links are accent and underlined; a missing wikilink is `--ink-muted` with a dashed underline.
+Code blocks: `--code-bg`, 13px mono, horizontal scroll. Callout: `--callout-bg`, 3px left rule
+in `--warning`. Tables: row rules only. Subpages, connections and reminders close the document.
+The map panel holds the map, the contents, "Referenced by" and "Related".
 
-Rules between rows only, no vertical lines and no header fill. The header is set like the
-title block: data face, 11px, uppercase, muted ink, closed by a `--border-default` line.
-Cells are 14px with tabular figures. doction.site does the same.
+**Signing in.** The same composition as inside: the form directly on the mist, no card, and a
+sheet with a fixed drawing of the page types in their colours. The serif line is the `h1`.
+Under 820px the drawing is a band above the form, without labels.
 
-### Code
+**Editing.** A sticky bar holds the title input, Import, Cancel, Save (primary). Below it,
+source (`--surface-inset`, mono 14/1.6) and preview (the reading styles) side by side from
+960px; one pane with a Preview toggle below that. The bar wraps; nothing overflows at 320px.
+Metadata and connections stay in their disclosure.
 
-The **block** is a piece of the sheet: `--code-bg`, dark in both themes, with strings in the
-mark and numbers in a light accent. Text ≥13:1, comments ≥7.4:1 and strings ≥11:1 against
-it, in all six tones. Its text color is declared on the block, not on the highlighter,
-because highlighting only applies to fences that declare a language.
+## 14. Knowledge graph
 
-**Inline code** doesn't share that surface. It is the accent on a tint of its own hue,
-typography inside a sentence.
+Two views of the same data (`GET /api/graph`), same colours.
 
----
+**The page's map** (`LocalMap.jsx`, geometry in `localMap.js`).
 
-## 10. Table of contents
+- The page in the centre, up to eight neighbours around it, their own neighbours as small
+  unlabelled dots. Fixed positions: nothing moves while reading.
+- Hover or focus: that node's edges turn accent, the rest step back. A click opens the page; a
+  missing one opens the editor with its title.
+- "Graph" opens the whole workspace, with "+n" when neighbours were left out.
+- If the graph fails or is trimmed, the page's backlinks still draw.
 
-208px wide, sticky, 40px from the card. Interface typography at 13px and the label at 12px.
-No card and no floating background. The active state has a single carrier: a 2px accent
-rule, with the text stepping up to the primary ink.
+**The workspace graph** (`Graph.jsx`).
 
----
+- Canvas `--surface-muted`, min height 360. Node: flat disc in its type's colour, radius by
+  incoming links. Hover: ink ring; unrelated nodes and edges at 20% opacity.
+- Orphan: hollow. Broken: dashed `--danger` stroke and label. Both differ by shape.
+- Labels: ui 12, `--ink-muted`, 3px halo of the canvas colour.
+- Fits the viewport on first load. The text list alternative stays.
 
-## 11. Controls
+## 15. Motion
 
-```css
-.btn-primary { height: 32px; background: var(--accent); box-shadow: var(--shadow-hard); }
-.btn         { height: 32px; background: var(--surface); border: 1px solid var(--border-default); }
-.field       { min-height: 36px; background: var(--input-bg); border: 1px solid var(--border-default); }
-.field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
-```
+`--ease-standard: cubic-bezier(0.2, 0, 0, 1)`; 120ms colour and opacity, 180ms menus and
+dialogs, 240ms sidebar drawer. Motion only answers an action or shows a change. Removed:
+content rise on navigation, result stagger, sign-in entrance, cursor blink, button lift.
+`prefers-reduced-motion: reduce` makes everything instant.
 
-The focus ring is the accent at 60% (55% dark), so it follows the workspace; on the sheet it
-is the mark at 70%. A focus indicator needs 3:1 against both the control and what is behind
-it, and every proposal to lower it goes against a correction made twice already.
+## 16. Responsive
 
-### Touch
+| Width | Behaviour |
+|---|---|
+| ≥1200 | sidebar, document, map panel |
+| 821–1199 | sidebar, document; the map panel closes the document, without contents |
+| ≤820 | sidebar is a drawer behind a 48px top bar; 20px gutters |
+| ≤540 | filters and forms in one column; action rows wrap |
 
-On a coarse pointer every field is 16px, the title excepted, or Safari zooms in on focus and
-never zooms back; small buttons keep their look and get a 44px hit area from a
-pseudo-element. Installed to the home screen (`display-mode: standalone`) the page has no
-rubber-band or pull-to-refresh.
+No horizontal page scroll at 320px; wide content scrolls inside its own box. Coarse pointers:
+44px targets, 16px fields. Safe-area insets honoured.
 
-### Scrollbar
+## 17. Accessibility
 
-Custom, not the system's. Defined once and inherited by the tree, the workspaces menu and
-the table of contents, so it follows the theme.
+WCAG 2.2 AA. Ratios of §3 measured on every token change. Everything reachable by keyboard
+with a visible outline; skip link to content; landmarks `nav`, `main`, `aside`; one `h1` per
+screen. State never by colour alone. `forced-colors: active` keeps borders and outlines.
+Usable at 200% zoom. Icon buttons have names; toasts use `aria-live="polite"`.
 
-### Sign-in
+## 18. Themes
 
-Login and register are half sheet, half paper. The sheet (prussian, the brand's tone) holds
-the wordmark, one sentence, and a stamp in the data face; the paper holds the form. Under
-820px the sheet sits above the form.
+Light and dark, selected by `[data-theme="dark"]` on `<html>` (not a class). Same tokens,
+same hierarchy. The canvas is never pure white or pure black. Code blocks are dark in both.
+Address bar and manifest follow `--background`: update `index.html` and
+`manifest.webmanifest` (`#dfe6ee` / `#0f1622`). The favicon and app icons stay prussian `#14325d` with `#f4d660`.
 
-### Theme toggle
+## 19. Component principles
 
-One component (`ThemeToggle.jsx`) in the sidebar footer, on login and on register, next to
-the language toggle. It shows the theme it switches to: lucide `moon` in light, `sun` in dark.
-doction.site's header uses the same two lucide icons, so the control reads the same on both.
+1. One definition per job: row, field, button, menu, dialog, empty state, section heading.
+2. A screen needing something else adds a modifier, not a new family.
+3. A shared class has at least two callers; a token has at least one.
+4. Every component defines default, hover, focus, active, disabled, loading, empty, error —
+   whichever it can reach.
+5. No new runtime dependency for styling. Plain CSS in `app/static/style.css`.
+6. Copy: sentence case, verbs on buttons, the same verb in button, dialog and toast. Empty
+   states say what to do next.
 
-### One control, one action
+## 20. Antipatterns
 
-With the sidebar collapsed, only **one** button to expand it is visible: the one in the top
-bar.
-
----
-
-## 12. Graph
-
-Nodes with no glow and no effects. The resting node is a surface with an accent outline;
-the hovered one fills with the accent, and the fill and the label's ink carry the state.
-Relationships are cartographic lines, not constellations.
-
-An **orphan** page dims instead of alarming, because it isn't an error; a **broken** link is
-drawn dashed in the danger tone, because here it genuinely is a finding.
-
----
-
-## 13. Motion
-
-```css
---ease-standard: cubic-bezier(0.2, 0, 0, 1);
---duration-fast: 120ms;   /* color, background, border, the button press */
---duration-base: 180ms;   /* shadow, opacity, a theme or workspace change */
---duration-slow: 240ms;   /* the sidebar, the sign-in entrance */
-```
-
-Color, background, border, shadow and opacity, plus the 1–2px translate of a pressed or
-lifted button. The motions with a purpose:
-
-- **The sidebar closes like a drawer.** Its width animates over contents of fixed width, so
-  nothing rewraps on the way, and the page moves with it on the same timing. It turns hidden
-  only once closed, which also takes it out of the tab order. On mobile it slides in and out.
-- **Switching workspace fades the sheet** into the new tone.
-- **Content rises 6px** on navigation; search results stagger 30ms per row. On login and
-  register the sheet's lines rise in order, then the form. The confirm dialog rises in.
-- The current page's mark rule is drawn, and the brand's cursor blinks twice.
-
-No bounces, continuous animations or parallax. `prefers-reduced-motion: reduce` turns all of
-it into an instant change.
-
----
-
-## 14. How it's verified
-
-These rules are checked, not trusted.
-
-- **Contrast over every tone**, measured from the token values for all six workspace hues,
-  in both themes, against each token's worst ground — canvas, card, inset, the sheet and its
-  hovered row, the code block, and the notes' background. Zero failures is the condition
-  for shipping.
-- **Gamut**: a color outside sRGB gets remapped by the browser to something the author
-  didn't choose, so a ratio calculated on the original value describes a color no one
-  sees. That is why petrol and forest carry less chroma.
-- **No color literal outside the token blocks**, and no token with zero callers.
-- **SVGs are XML.** A comment may not contain `--`; a token name written into an SVG's
-  comment made the favicon unparseable, and an image that fails to parse fails silently.
-- **In a real browser, not only in screenshots**, at desktop and phone width, both themes.
-- **Rebuild before measuring.** The stylesheet is linked with a content hash that only
-  changes on build; without `make build-web` the measurement describes the previous
-  stylesheet.
-
-
-## 15. Connected knowledge
-
-Connections are ruled rows below the document, with ordinary page links and natural-language
-relationship labels. Evidence is expandable; editing uses inline forms, not a new dashboard.
-Pending proposals expose accept/reject controls. The graph shares these relationships, with
-origin filters, directional arrows and a text alternative. The header uses 16px bottom padding
-and a 24px following gap; its metadata is unruled to keep the first reading screen compact.
+Glass or backdrop blur; neumorphic shadows; gradients and glows; textures and grids; offset
+"neo-brutalist" shadows; nested cards; uppercase tracked labels;
+decorative numbering; mono for sentences; `!important` outside print and reduced motion;
+literal colours or sizes in rules; hover-only actions on touch; more than one primary button
+per view; neon graphs; invented metrics or panels; "AI"/"MCP" decoration; imitating Notion,
+GitBook, Obsidian or Linear.

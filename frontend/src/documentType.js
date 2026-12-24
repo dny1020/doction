@@ -28,3 +28,21 @@ export function withDocumentType(content, type) {
     : front.replace(/^---\r?\n/, `---\ntype: ${type}\n`)
   return changed + content.slice(front.length)
 }
+
+// Eleven types share five colours, grouped by what the page is for; the label tells them apart.
+const TONES = {
+  service: 'blue',
+  project: 'teal',
+  person: 'teal',
+  conversation: 'teal',
+  runbook: 'amber',
+  task: 'amber',
+  decision: 'violet',
+  concept: 'violet',
+  research: 'violet',
+  incident: 'red',
+  event: 'red',
+}
+export function tone(type) {
+  return TONES[(type || '').toLowerCase()] || 'none'
+}

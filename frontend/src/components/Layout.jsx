@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useParams } from 'react-router'
 import { MoreHorizontal, PanelLeft } from 'lucide-react'
 import { api, isAbort, setWorkspace } from '../api.js'
@@ -122,6 +122,24 @@ export default function Layout() {
 
   useEffect(() => reloadPages(), [reloadPages])
 
+  // The graph gives the tree its type colours and the reader its map. Decoration for the first and
+  // a complement for the second, so a failure leaves both working without it.
+  const [graph, setGraph] = useState(null)
+  useEffect(() => {
+    if (!ws || pagesWs !== ws || pages.length === 0) return undefined
+    const controller = new AbortController()
+    api
+      .get('/api/graph', controller.signal)
+      .then((data) => setGraph({ ws, data }))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [ws, pagesWs, pages])
+  const wsGraph = graph && graph.ws === ws ? graph.data : null
+  const types = useMemo(
+    () => new Map((wsGraph?.nodes || []).map((n) => [n.slug, n.type])),
+    [wsGraph],
+  )
+
   // The mobile bar's title and actions come from the URL, like the tree highlight in
   // Sidebar.jsx, so no route has to publish its state to the bar.
   const activeSlug = params.slug || null
@@ -154,12 +172,13 @@ export default function Layout() {
       <Sidebar
         ws={ws}
         pages={pages}
+        types={types}
         pagesReady={pagesWs === ws}
         pagesError={pagesError}
         onReload={reloadPages}
         onCollapse={() => setCollapsed(true)}
       />
-      <main className="content" id="content">
+      <main className={'content' + (isReader ? ' content--reader' : '')} id="content">
         <div
           className={
             'app-bar' +
@@ -221,6 +240,7 @@ export default function Layout() {
                 pages,
                 pagesReady: pagesWs === ws,
                 pagesError,
+                graph: wsGraph,
                 reloadPages,
                 setTitleOffscreen,
               }}
