@@ -1119,7 +1119,8 @@ _TOOL_FIELDS = {
     "get_provenance": (
         ["workspace", "slug", "limit"],
         ["slug"],
-        "Read where a page comes from: author, verifications, sources, citations and derivations.",
+        "Read where a page comes from: author, verifications, imported files, sources, "
+        "citations and derivations.",
     ),
     "retry_page_version": (
         ["workspace", "slug"],

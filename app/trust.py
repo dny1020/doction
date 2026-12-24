@@ -223,7 +223,7 @@ def verify(user_id: int, args: dict) -> dict:
 
 
 def provenance(user_id: int, args: dict) -> dict:
-    """Where a page comes from: authorship, checks, sources, citations and derivations."""
+    """Where a page comes from: authorship, checks, files, sources and derivations."""
     from app.knowledge import bounded, page_for, relations
 
     ws, page = page_for(user_id, args)
@@ -250,6 +250,7 @@ def provenance(user_id: int, args: dict) -> dict:
         "slug": page.slug,
         **blocks(int(ws.id), [page.slug])[page.slug],
         "verifications": checks,
+        "origins": db.page_origins(page.id),
         "sources": declared,
         "citations": cited[:limit],
         "citations_truncated": len(cited) > limit,

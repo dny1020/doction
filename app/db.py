@@ -284,6 +284,21 @@ SCHEMA_STATEMENTS: list[LiteralString] = [
     )""",
     """CREATE INDEX IF NOT EXISTS idx_knowledge_verifications_page
         ON knowledge_verifications(page_id)""",
+    # The imported file itself is not kept: its hash is enough to recognise a copy.
+    """CREATE TABLE IF NOT EXISTS source_documents (
+        id BIGSERIAL PRIMARY KEY,
+        workspace_id BIGINT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        sha256 TEXT NOT NULL, filename TEXT NOT NULL, media_type TEXT NOT NULL,
+        size BIGINT NOT NULL, converter TEXT NOT NULL, converter_version TEXT NOT NULL,
+        actor TEXT NOT NULL, actor_kind TEXT NOT NULL, imported_at TEXT NOT NULL
+    )""",
+    """CREATE INDEX IF NOT EXISTS idx_source_documents_hash
+        ON source_documents(workspace_id, sha256)""",
+    """CREATE TABLE IF NOT EXISTS page_origins (
+        page_id BIGINT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        source_document_id BIGINT NOT NULL REFERENCES source_documents(id) ON DELETE CASCADE,
+        revision BIGINT NOT NULL, PRIMARY KEY (page_id, source_document_id)
+    )""",
     (
         "ALTER TABLE knowledge_relation_history ADD COLUMN IF NOT EXISTS actor_kind "
         "TEXT NOT NULL DEFAULT 'unknown'"
@@ -1091,6 +1106,7 @@ def create_page(
     requested_slug: str | None = None,
     idempotency_key: str | None = None,
     relations: list[dict] | None = None,
+    source_documents: list[int] | None = None,
 ) -> str:
     _check_content_size(content)
     relations = graph_contract.normalize(relations)
@@ -1109,6 +1125,8 @@ def create_page(
         payload = [title, content, parent_slug, requested_slug]
         if relations:
             payload.append(relations)
+        if source_documents:
+            payload.append({"source_documents": source_documents})
         fingerprint = hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode()).hexdigest()
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (workspace_id,))
         if idempotency_key:
@@ -1161,6 +1179,7 @@ def create_page(
         graph_contract.attach(conn, workspace_id, page_id, slug, relations, user_id, now)
         graph_contract.validate(conn, page_id)
         _record_revision(conn, page_id, user_id)
+        _attach_origins(conn, workspace_id, page_id, source_documents)
         _index_page_meta(conn, page_id, workspace_id, content)
         # Forward references: links written before their target existed would stay
         # broken forever otherwise.
@@ -1173,6 +1192,84 @@ def create_page(
         )
         emit_event(conn, workspace_id, "page.created", {"page": {"slug": slug, "title": title}})
         return slug
+
+
+def add_source_document(
+    workspace_id: int,
+    user_id: int,
+    *,
+    sha256: str,
+    filename: str,
+    media_type: str,
+    size: int,
+    converter: str,
+    converter_version: str,
+) -> int:
+    """Record an imported file. It belongs to no page until one is saved with it."""
+    with connect() as conn:
+        row = conn.execute(
+            "INSERT INTO source_documents (workspace_id, sha256, filename, media_type, size, "
+            "converter, converter_version, actor, actor_kind, imported_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (
+                workspace_id,
+                sha256,
+                filename,
+                media_type,
+                size,
+                converter,
+                converter_version,
+                access.actor.get() or f"user:{user_id}",
+                access.actor_kind.get(),
+                _now(),
+            ),
+        ).fetchone()
+        assert row is not None
+        return int(row["id"])
+
+
+def pages_from_document(workspace_id: int, sha256: str) -> list[dict]:
+    """Live pages that were made from this same file."""
+    with connect() as conn:
+        return conn.execute(
+            "SELECT DISTINCT p.slug, p.title FROM pages p "
+            "JOIN page_origins o ON o.page_id = p.id "
+            "JOIN source_documents d ON d.id = o.source_document_id "
+            "WHERE d.workspace_id = %s AND d.sha256 = %s AND p.deleted_at IS NULL "
+            "ORDER BY p.slug",
+            (workspace_id, sha256),
+        ).fetchall()
+
+
+def page_origins(page_id: int) -> list[dict]:
+    """The files a page was made from, with the revision that brought each one in."""
+    with connect() as conn:
+        return conn.execute(
+            "SELECT d.id, d.filename, d.sha256, d.media_type, d.size, d.converter, "
+            "d.converter_version, d.actor, d.actor_kind, d.imported_at, o.revision "
+            "FROM page_origins o JOIN source_documents d ON d.id = o.source_document_id "
+            "WHERE o.page_id = %s ORDER BY o.revision, d.id",
+            (page_id,),
+        ).fetchall()
+
+
+def _attach_origins(conn, workspace_id, page_id, source_documents) -> None:
+    """Link the page's current revision to the files its author imported."""
+    if not source_documents:
+        return
+    wanted = list(set(source_documents))
+    known = conn.execute(
+        "SELECT id FROM source_documents WHERE workspace_id = %s AND id = ANY(%s)",
+        (workspace_id, wanted),
+    ).fetchall()
+    if len(known) != len(wanted):
+        raise ValueError("Unknown source document")
+    for row in known:
+        conn.execute(
+            "INSERT INTO page_origins (page_id, source_document_id, revision) "
+            "SELECT id, %s, revision FROM pages WHERE id = %s ON CONFLICT DO NOTHING",
+            (row["id"], page_id),
+        )
 
 
 class RelationRequired(ValueError):
@@ -1213,6 +1310,7 @@ def update_page(
     content: str,
     *,
     expected_revision: int | None = None,
+    source_documents: list[int] | None = None,
 ) -> str | None:
     _check_content_size(content)
     title = title.strip() or meta.derive_title(content)
@@ -1228,6 +1326,7 @@ def update_page(
         if expected_revision is not None and row["revision"] != expected_revision:
             raise RevisionConflict("Revision conflict: read the page again before updating")
         _write_page(conn, user_id, workspace_id, row, title, content)
+        _attach_origins(conn, workspace_id, row["id"], source_documents)
         return slug
 
 

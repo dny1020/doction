@@ -1,13 +1,16 @@
-"""POST /api/import: documento -> markdown, sin guardar nada.
+"""POST /api/import: documento -> markdown, sin crear páginas, y el origen que conserva la página.
 
 `anydoc` corre de verdad con un PDF de texto armado a mano; el rasterizado y tesseract
 de un PDF escaneado se simulan.
 """
 
+import hashlib
+
 import pytest
 from fastapi.testclient import TestClient
 
-from app import importer
+from app import db, importer
+from tests.helpers import get_token, mcp_call, tool_data
 
 
 def _pdf(texto: str) -> bytes:
@@ -102,3 +105,64 @@ def test_pdf_escaneado_con_ocr_junta_el_texto_de_las_paginas(client, monkeypatch
 
 def _necesita_ocr(*args, **kwargs):
     raise importer.anydoc.NeedsOcrError("needs ocr")
+
+
+def _procedencia(client, slug):
+    token = get_token(client)
+    return tool_data(mcp_call(client, token, "get_provenance", {"slug": slug}))
+
+
+def test_la_pagina_conserva_el_hash_del_documento(client):
+    datos = _pdf("Hola doction")
+    importado = _importar(client, datos, "carpeta/manual.pdf").json()
+    assert importado["existing_pages"] == []
+    cuerpo = {
+        "title": "Manual",
+        "content": importado["markdown"],
+        "source_documents": [importado["source_document_id"]],
+    }
+    slug = client.post("/api/pages", json=cuerpo).json()["slug"]
+    client.put(f"/api/pages/{slug}", json={"content": "Editado"})
+
+    origen = _procedencia(client, slug)["origins"][0]
+    assert origen["sha256"] == hashlib.sha256(datos).hexdigest()
+    assert (origen["filename"], origen["size"]) == ("manual.pdf", len(datos))
+    assert (origen["converter"], origen["revision"]) == ("anydoc", 1)
+    assert origen["actor_kind"] == "human" and origen["converter_version"]
+    vista = client.get(f"/api/pages/{slug}/view").json()
+    assert vista["origins"][0]["sha256"] == origen["sha256"]
+
+    repetido = _importar(client, datos, "copia.pdf").json()
+    assert repetido["existing_pages"] == [{"slug": slug, "title": "Manual"}]
+
+
+def test_editar_una_pagina_puede_sumar_otro_documento(client):
+    slug = client.post("/api/pages", json={"title": "Notas", "content": "x"}).json()["slug"]
+    documento = _importar(client, _pdf("Otro")).json()["source_document_id"]
+    cambio = {"content": "x y", "source_documents": [documento, documento]}
+    for _ in range(2):
+        assert client.put(f"/api/pages/{slug}", json=cambio).status_code == 200
+    origenes = _procedencia(client, slug)["origins"]
+    assert [(o["id"], o["revision"]) for o in origenes] == [(documento, 2)]
+
+
+def test_un_documento_de_otro_workspace_no_se_puede_usar(client):
+    documento = _importar(client, _pdf("Privado")).json()["source_document_id"]
+    otro = client.post("/api/workspaces", json={"name": "Otro"}).json()["slug"]
+    cuerpo = {"title": "Robo", "content": "x", "source_documents": [documento]}
+    assert client.post(f"/api/pages?ws={otro}", json=cuerpo).status_code == 400
+    paginas = client.get(f"/api/pages?ws={otro}").json()
+    assert "robo" not in [p["slug"] for p in paginas]
+
+
+def test_borrar_el_workspace_limpia_el_origen(client):
+    otro = client.post("/api/workspaces", json={"name": "Otro"}).json()["slug"]
+    archivo = {"file": ("m.pdf", _pdf("x"), "application/pdf")}
+    importado = client.post(f"/api/import?ws={otro}", files=archivo).json()
+    cuerpo = {"title": "M", "content": "x", "source_documents": [importado["source_document_id"]]}
+    assert client.post(f"/api/pages?ws={otro}", json=cuerpo).status_code == 201
+    usuario = db.get_user_by_email("u@test.com").id
+    assert db.delete_workspace(usuario, otro)
+    with db.connect() as conn:
+        assert not conn.execute("SELECT 1 FROM source_documents").fetchall()
+        assert not conn.execute("SELECT 1 FROM page_origins").fetchall()

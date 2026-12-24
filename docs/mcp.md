@@ -181,7 +181,7 @@ requiring agents to rewrite existing pages. REST clients can call the same opera
 | `add_entity_alias` | `workspace`, `slug`, `alias`: identify the same entity by another normalized name; collisions fail |
 | `query_knowledge_context` | `query`, optional `workspaces`, `type`, `status`, `entity`, `as_of`, `budget`, `limit`: passages across workspaces with one shared budget |
 | `verify_knowledge` | `workspace`, `slug`, `expected_revision`, optional `note`, `withdraw`: record that you checked this text; returns its trust |
-| `get_provenance` | `workspace`, `slug`, optional `limit`: author, verifications, sources, footnote citations and derivations |
+| `get_provenance` | `workspace`, `slug`, optional `limit`: author, verifications, imported files with their hash, sources, footnote citations and derivations |
 | `retry_page_version` | `workspace`, `slug`: retry a pending Git snapshot |
 
 Types are `Project`, `Service`, `Runbook`, `Incident`, `Decision`, `Conversation`, `Person`,

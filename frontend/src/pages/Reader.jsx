@@ -333,6 +333,7 @@ export default function Reader() {
           slug={slug}
           updated={updatedDate}
           editor={editor}
+          origins={view.origins}
           trust={view.trust}
           onVerify={onVerify}
           verifying={verifying}

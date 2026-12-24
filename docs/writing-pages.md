@@ -213,7 +213,11 @@ commits are in the repo rather than in the database.
 **Import.** The editor accepts a PDF, docx, odt, rtf, epub, pptx, xlsx or csv (drop it on the
 editor or use the import button) and turns it into markdown for you to review before saving.
 `POST /api/import` does the same for scripts, up to 20 MB. The conversion runs locally with
-`anydoc`; nothing leaves your network. A scanned PDF has no text to read, so it needs
+`anydoc`; nothing leaves your network. The page remembers
+the name and SHA-256 hash of each file it came from, shown in the reading view, and importing the
+same file again tells you which pages already use it. The file itself is not kept. A script gets
+the same by sending the returned `source_document_id` in `source_documents` when it creates or
+updates the page. A scanned PDF has no text to read, so it needs
 `OCR_UPLOADS=1`, which renders up to 20 pages and runs `tesseract` on them.
 
 **Export.** The reader's menu has *Export PDF* and *Download .md*. The PDF is the browser's own

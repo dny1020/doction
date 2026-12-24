@@ -48,6 +48,8 @@ export default function Editor({ mode }) {
   const [revision, setRevision] = useState(null)
   const [conflict, setConflict] = useState(false)
   const [relations, setRelations] = useState([])
+  // Files imported into this text; the page keeps their names and hashes when saved.
+  const [sourceDocuments, setSourceDocuments] = useState([])
   const [catalogue, setCatalogue] = useState([])
   useEffect(() => {
     let active = true
@@ -145,11 +147,11 @@ export default function Editor({ mode }) {
     )
       return
     const timer = setTimeout(
-      () => writeDraft(ws, slug, { title, content, relations, revision }),
+      () => writeDraft(ws, slug, { title, content, relations, revision, sourceDocuments }),
       600,
     )
     return () => clearTimeout(timer)
-  }, [ws, slug, title, content, relations, revision, loaded, draft])
+  }, [ws, slug, title, content, relations, revision, sourceDocuments, loaded, draft])
 
   // The preview is debounced too: without it, typing in a long document re-renders all
   // of the markdown on every keypress and it shows.
@@ -219,9 +221,14 @@ export default function Editor({ mode }) {
     try {
       let targetSlug = slug
       if (isEdit) {
-        await api.put('/api/pages/' + slug, { title, content, expected_revision: revision })
+        await api.put('/api/pages/' + slug, {
+          title,
+          content,
+          expected_revision: revision,
+          source_documents: sourceDocuments,
+        })
       } else {
-        const body = { title, content, relations }
+        const body = { title, content, relations, source_documents: sourceDocuments }
         if (parentSlug) body.parent_slug = parentSlug
         const created = await api.post('/api/pages', body)
         targetSlug = created.slug
@@ -244,6 +251,7 @@ export default function Editor({ mode }) {
     setTitle(draft.title)
     setContent(draft.content)
     setRelations(draft.relations || [])
+    setSourceDocuments(draft.sourceDocuments || [])
     if (isEdit && draft.revision) setRevision(draft.revision)
     setDraft(null)
   }
@@ -351,7 +359,9 @@ export default function Editor({ mode }) {
       if (res.ok && data) {
         if (!title.trim()) setTitle(data.title)
         insertAtCursor(data.markdown)
-        toast(t('import_done'))
+        setSourceDocuments((prev) => [...prev, data.source_document_id])
+        const repeated = data.existing_pages.map((page) => page.title).join(', ')
+        toast(repeated ? t('import_repeated') + ' ' + repeated : t('import_done'))
       } else {
         toast((data && data.detail) || t('import_failed'), 'error')
       }

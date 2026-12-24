@@ -132,6 +132,7 @@ class _PageIn(BaseModel):
     slug: str | None = None
     idempotency_key: str | None = None
     relations: list[dict] | None = None
+    source_documents: list[int] | None = Field(default=None, max_length=100)
 
 
 class _WebhookIn(BaseModel):
@@ -153,6 +154,7 @@ class _PagePatch(BaseModel):
     expected_revision: int | None = None
     title: str | None = None
     content: str | None = None
+    source_documents: list[int] | None = Field(default=None, max_length=100)
 
 
 class _WorkspaceIn(BaseModel):
@@ -468,6 +470,7 @@ def api_create_page(request: Request, body: _PageIn):
             requested_slug=body.slug,
             idempotency_key=body.idempotency_key,
             relations=body.relations,
+            source_documents=body.source_documents,
         )
     except db.RevisionConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -582,7 +585,13 @@ def api_update_page(request: Request, slug: str, body: _PagePatch):
     new_content = body.content if body.content is not None else page.content
     try:
         db.update_page(
-            uid, wid, slug, new_title, new_content, expected_revision=body.expected_revision
+            uid,
+            wid,
+            slug,
+            new_title,
+            new_content,
+            expected_revision=body.expected_revision,
+            source_documents=body.source_documents,
         )
     except db.RevisionConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -917,6 +926,10 @@ def api_page_view(request: Request, slug: str):
     related = db.related_pages(wid, slug) or []
     return {
         **trust.blocks(wid, [page.slug])[page.slug],
+        "origins": [
+            {"filename": o["filename"], "sha256": o["sha256"], "imported_at": o["imported_at"]}
+            for o in db.page_origins(int(page.id or 0))
+        ],
         "graph_context": graph_contract.read_context(wid, page),
         "slug": page.slug,
         "title": page.title,
@@ -1430,17 +1443,34 @@ async def upload_image(request: Request, file: UploadFile = File(...)):
 
 @app.post("/api/import", tags=["uploads"], response_model=out.ImportedDocument)
 async def import_document(request: Request, file: UploadFile = File(...)):
-    """Converts a PDF, docx, odt, epub, pptx, xlsx or csv to markdown. It saves nothing:
-    the editor shows the result so the author reviews it before creating the page."""
-    _api_user(request)
+    """Converts a PDF, docx, odt, epub, pptx, xlsx or csv to markdown. It creates no
+    page: the author reviews the result first and saves it with `source_document_id`."""
+    uid = _api_user(request)
+    wid = _api_workspace(request, uid)
     datos = await file.read(importer.MAX_IMPORT_BYTES + 1)
     if len(datos) > importer.MAX_IMPORT_BYTES:
         raise HTTPException(status_code=413, detail="File too large (max 20 MB)")
     try:
-        markdown = await asyncio.to_thread(importer.convertir, datos)
+        markdown, conversor = await asyncio.to_thread(importer.convertir, datos)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
-    return {"title": Path(file.filename or "").stem, "markdown": markdown}
+    nombre = Path(file.filename or "").name[:255]
+    sha256 = hashlib.sha256(datos).hexdigest()
+    return {
+        "title": Path(nombre).stem,
+        "markdown": markdown,
+        "existing_pages": db.pages_from_document(wid, sha256),
+        "source_document_id": db.add_source_document(
+            wid,
+            uid,
+            sha256=sha256,
+            filename=nombre,
+            media_type=(file.content_type or "")[:255],
+            size=len(datos),
+            converter=conversor,
+            converter_version=importer.VERSION_ANYDOC,
+        ),
+    }
 
 
 # In-memory login rate limit, keyed by (ip, email) over a sliding window. Enough for a

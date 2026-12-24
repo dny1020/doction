@@ -249,9 +249,16 @@ class Trust(_Out):
     sources: int
 
 
+class Origin(_Out):
+    filename: str
+    sha256: str
+    imported_at: str
+
+
 class PageView(_Out):
     revision: int
     trust: Trust
+    origins: list[Origin]
     graph_context: dict
     slug: str
     title: str
@@ -517,6 +524,9 @@ class ImportedDocument(_Out):
 
     title: str
     markdown: str
+    # Sent back when saving, so the page remembers the file it came from.
+    source_document_id: int
+    existing_pages: list[PageRef]
 
 
 # ── MCP ──────────────────────────────────────────────────────────────────────

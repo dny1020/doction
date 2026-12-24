@@ -8,6 +8,7 @@ por el tesseract que ya usan las imágenes.
 import shutil
 import subprocess
 import tempfile
+from importlib.metadata import version
 from pathlib import Path
 
 import anydoc
@@ -17,14 +18,15 @@ from app import ocr
 MAX_IMPORT_BYTES = 20 * 1024 * 1024
 MAX_PAGINAS_OCR = 20  # ~3 s por página en la Pi
 RASTER_TIMEOUT_S = 120
+VERSION_ANYDOC = version("firecrawl-anydoc")
 
 
-def convertir(datos: bytes) -> str:
-    """Markdown del documento; ValueError con un mensaje legible si no se puede leer."""
+def convertir(datos: bytes) -> tuple[str, str]:
+    """(markdown, conversor usado); ValueError con un mensaje legible si no se puede leer."""
     try:
-        return anydoc.to_markdown_bytes(datos)
+        return anydoc.to_markdown_bytes(datos), "anydoc"
     except anydoc.NeedsOcrError:
-        return _ocr_pdf(datos)
+        return _ocr_pdf(datos), "anydoc+tesseract"
     except anydoc.ConvertError as e:
         raise ValueError(str(e)) from e
 

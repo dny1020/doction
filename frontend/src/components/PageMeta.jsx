@@ -1,7 +1,7 @@
 import { useI18n } from '../i18n.jsx'
 
 // A page's coordinates, set in the margin beside the text (DESIGN.md §13).
-export default function PageMeta({ slug, updated, editor, trust, onVerify, verifying }) {
+export default function PageMeta({ slug, updated, editor, origins, trust, onVerify, verifying }) {
   const { t } = useI18n()
   const checked = trust.verified_at ? ' · ' + trust.verified_at.slice(0, 10) : ''
   const warnings = [trust.freshness, trust.validity].filter((state) =>
@@ -23,6 +23,12 @@ export default function PageMeta({ slug, updated, editor, trust, onVerify, verif
           <dd>{editor}</dd>
         </div>
       )}
+      {origins.map((origin) => (
+        <div key={origin.sha256 + origin.imported_at} title={'SHA-256 ' + origin.sha256}>
+          <dt>{t('origin')}</dt>
+          <dd>{origin.filename}</dd>
+        </div>
+      ))}
       <div>
         <dt>{t('trust_label')}</dt>
         <dd>

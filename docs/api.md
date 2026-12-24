@@ -249,7 +249,7 @@ POST /api/notification-settings/test
 `<workspace>/graph.json` (version 1): page identities, titles, hierarchy, aliases, recorded
 Markdown revisions, typed relations, their provenance and relationship proposals. It is an
 application archive, not a replacement for the PostgreSQL backup: account data, uploads,
-verifications and the full relation-change audit log are not included. Imported relations receive an import
+verifications, the origin of imported documents and the full relation-change audit log are not included. Imported relations receive an import
 history entry; original relation authors and evidence remain in the relation metadata.
 
 `POST /api/workspaces/import` accepts multipart `file` (the ZIP) and `name` (the new workspace
