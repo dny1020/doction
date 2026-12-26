@@ -248,11 +248,15 @@ def test_insights_same_subject_is_not_a_duplicate(client):
     assert _duplicate_slugs(client) == []
 
 
-def test_insights_empty_pages_are_not_duplicates(client):
+@pytest.mark.parametrize(
+    "text, listed", [("", False), ("To be done", False), ("To be done soon", True)]
+)
+def test_insights_needs_four_words_to_compare(client, text, listed):
+    """Two stubs or two empty pages are not copies: there is no sequence to share."""
     _register(client)
-    _create(client, "Empty one", "")
-    _create(client, "Empty two", "---\ntype: Concept\n---\n")
-    assert _duplicate_slugs(client) == []
+    a = _create(client, "One", text)
+    b = _create(client, "Two", f"---\ntype: Concept\n---\n{text}")
+    assert _duplicate_slugs(client) == ([{a, b}] if listed else [])
 
 
 def test_insights_off_modes_without_semantic(client_fts):

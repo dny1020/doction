@@ -141,12 +141,10 @@ def suggest_links(workspace_id: int, slug: str, *, k: int = 5) -> dict | None:
 
 
 def _word_sequences(content: str) -> set[tuple[str, ...]]:
-    """Every run of consecutive words in the body, ignoring case and accents."""
+    """Every four-word run in the body, ignoring case and accents; none in a shorter text."""
     _, body = meta.parse_frontmatter(content or "")
     words = re.findall(r"\w+", embeddings.fold(body))
-    if not words:
-        return set()
-    last = max(1, len(words) - DUP_SEQUENCE_WORDS + 1)
+    last = len(words) - DUP_SEQUENCE_WORDS + 1
     return {tuple(words[i : i + DUP_SEQUENCE_WORDS]) for i in range(last)}
 
 
