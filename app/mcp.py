@@ -916,8 +916,8 @@ TOOLS: list[dict] = [
         "name": "workspace_insights",
         "description": (
             "Workspace health report from the wikilink graph: central pages (PageRank), "
-            "orphans, hubs, authorities, broken wikilinks, near-duplicate pairs and "
-            "semantic topic clusters (the last two only when semantic search is on)."
+            "orphans, hubs, authorities, broken wikilinks, pairs of pages with "
+            "almost the same text, and semantic topic clusters (only when semantic search is on)."
         ),
         "inputSchema": {"type": "object", "properties": {**_WORKSPACE_PROP}},
     },

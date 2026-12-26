@@ -524,7 +524,7 @@ DUPLICATE_OVERLAP = 0.8
 _MIN_WORDS_FOR_OVERLAP = 20
 
 
-def _fold(text: str) -> str:
+def fold(text: str) -> str:
     """Lowercased and unaccented, matching how search compares."""
     normalized = unicodedata.normalize("NFKD", text.casefold())
     return "".join(c for c in normalized if not unicodedata.combining(c))
@@ -532,7 +532,7 @@ def _fold(text: str) -> str:
 
 def _words(text: str) -> set[str]:
     """Words, folded and stripped of attached punctuation, as `db._fts_query` splits them."""
-    return set(re.findall(r"[\w]+", _fold(text), flags=re.UNICODE))
+    return set(re.findall(r"[\w]+", fold(text), flags=re.UNICODE))
 
 
 def _heading_match(terms: set[str], path: str) -> float:
@@ -555,7 +555,7 @@ def _says_the_same(first: dict, second: dict) -> bool:
     if first["slug"] == second["slug"] and first["section"] == second["section"]:
         return True
 
-    a, b = _fold(" ".join(first["text"].split())), _fold(" ".join(second["text"].split()))
+    a, b = fold(" ".join(first["text"].split())), fold(" ".join(second["text"].split()))
     if a in b or b in a:
         return True
 

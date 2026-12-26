@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-26",
+  "corpus": "146 non-empty pages in 4 workspaces, 3056 same-workspace pairs, multilingual-e5-small-int8 vectors",
+  "rules": {
+    "page-vector cosine >= 0.90 (previous)": {"pairs": 2251, "lowest_cosine_of_any_pair": 0.771},
+    "jaccard of 4-word sequences >= 0.50": {"pairs": 47}
+  },
+  "labelled": {
+    "sample": "24 pairs drawn from jaccard 0.15-0.95, 8 per band, all from one workspace (the others have none there); labelled by the author of the rule",
+    "at_or_above_0.50": {"near_literal_copy": 8, "same_content_reworded": 0, "different": 0},
+    "below_0.50": {"near_literal_copy": 0, "same_content_reworded": 9, "different": 7}
+  },
+  "simulated_copies_detected": {
+    "pages": 87,
+    "sections_shuffled": 1.0,
+    "one_section_removed": 0.99,
+    "one_foreign_section_added": 0.95,
+    "second_half_removed": 0.36
+  },
+  "seconds_per_workspace_on_pi": {"min": 0.04, "max": 0.37},
+  "limits": "Finds near-literal copies only. Small sample, not replicated on another wiki."
+}

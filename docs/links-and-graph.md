@@ -141,7 +141,7 @@ the more useful call:
 | `central`, `authorities`, `hubs` | which pages the link structure points at |
 | `orphans` | pages nothing links to and which link nowhere |
 | `broken_links` | every link whose target does not exist |
-| `duplicates` | pages that look like near-copies of each other |
+| `duplicates` | pairs of pages with almost the same text; the same idea in other words is not listed |
 | `clusters` | groups the link structure suggests |
 
 For an agent walking outward from one page, the MCP tool `get_linked_knowledge` does a

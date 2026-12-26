@@ -139,7 +139,7 @@ which is a third-party renderer, needed exactly that bridging.
 | --- | --- |
 | Link suggestions | cosine over page vectors, or titles mentioned in the text with semantic search off |
 | Tag suggestions | TF-IDF, no vectors needed |
-| Near-duplicate detection | cosine over chunk vectors |
+| Near-duplicate detection | share of four-word sequences two pages have in common (0.50 or more), no vectors needed |
 | Summaries | TextRank — **extractive**, it selects existing sentences and never writes new text |
 | Central pages, hubs, orphans | PageRank |
 | Topic clusters | deterministic k-means |

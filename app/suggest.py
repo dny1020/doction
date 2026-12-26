@@ -10,6 +10,7 @@ import math
 import re
 from collections import Counter
 from datetime import datetime
+from itertools import combinations
 
 import numpy as np
 
@@ -21,7 +22,11 @@ logger = logging.getLogger(__name__)
 # Generous on purpose: suggestions are top-5 and carry a visible score, so erring
 # wide beats looking like a dead feature.
 LINK_THRESHOLD = 0.40
-DUP_THRESHOLD = 0.90
+# Share of four-word sequences two pages have in common. Text and not vectors: e5-small
+# puts any two pages above 0.77, so no cosine separates a copy from a page on the same
+# subject. See evals/results/2026-12-26-duplicates.json.
+DUP_THRESHOLD = 0.50
+DUP_SEQUENCE_WORDS = 4
 TAG_VOCAB_BOOST = 1.5  # favours terms already used as tags elsewhere in the workspace
 MAX_SUMMARY_SENTENCES = 120  # per page, to bound the cost on a Pi
 MIN_SENTENCE_CHARS = 25
@@ -135,30 +140,38 @@ def suggest_links(workspace_id: int, slug: str, *, k: int = 5) -> dict | None:
     return {"slug": slug, "mode": "title-match", "suggestions": suggestions}
 
 
+def _word_sequences(content: str) -> set[tuple[str, ...]]:
+    """Every run of consecutive words in the body, ignoring case and accents."""
+    _, body = meta.parse_frontmatter(content or "")
+    words = re.findall(r"\w+", embeddings.fold(body))
+    if not words:
+        return set()
+    last = max(1, len(words) - DUP_SEQUENCE_WORDS + 1)
+    return {tuple(words[i : i + DUP_SEQUENCE_WORDS]) for i in range(last)}
+
+
 def find_duplicates(workspace_id: int, *, threshold: float = DUP_THRESHOLD, k: int = 20) -> dict:
-    """Near-duplicate page pairs by cosine similarity; needs semantic search."""
-    if not embeddings.semantic_enabled():
-        return {"mode": "off", "pairs": []}
-    entries, mat = _page_vectors(
-        db.workspace_chunk_vectors(workspace_id, embeddings.current_model_name(), meta.CHUNKER_ID)
-    )
-    if len(entries) < 2:
-        return {"mode": "semantic", "pairs": []}
-    sims = mat @ mat.T
-    rows, cols = np.triu_indices(len(entries), k=1)
+    """Pairs of pages whose text is almost the same; the same idea reworded is not found."""
+    pages = []
+    for page in db.workspace_pages(workspace_id):
+        sequences = _word_sequences(page.content)
+        if sequences:
+            pages.append((page, sequences))
+
     pairs: list[dict] = []
-    for i, j in zip(rows, cols, strict=True):
-        score = float(sims[i, j])
+    for (a, a_seqs), (b, b_seqs) in combinations(pages, 2):
+        shared = len(a_seqs & b_seqs)
+        score = shared / (len(a_seqs) + len(b_seqs) - shared)
         if score >= threshold:
             pairs.append(
                 {
-                    "a": {"slug": entries[i][1], "title": entries[i][2]},
-                    "b": {"slug": entries[j][1], "title": entries[j][2]},
+                    "a": {"slug": a.slug, "title": a.title},
+                    "b": {"slug": b.slug, "title": b.title},
                     "score": round(score, 4),
                 }
             )
     pairs.sort(key=lambda p: p["score"], reverse=True)
-    return {"mode": "semantic", "pairs": pairs[:k]}
+    return {"mode": "text", "pairs": pairs[:k]}
 
 
 # ── Tags (TF-IDF) ────────────────────────────────────────────────────────────

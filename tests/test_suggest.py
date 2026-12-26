@@ -195,39 +195,70 @@ def test_insights_graph_sections(client):
     assert t in [p["slug"] for p in body["authorities"]]
     assert "lonely-page" in [p["slug"] for p in body["orphans"]]
     assert "missing-forever" in [b["target"] for b in body["broken_links"]]
-    assert body["duplicates"]["mode"] == "semantic"
+    assert body["duplicates"]["mode"] == "text"
     assert body["clusters"]["mode"] == "semantic"
 
 
-def test_insights_detects_duplicates(client):
-    _register(client)
-    # A realistically sized body, not one sentence. The test encoder is a bag of words,
-    # so what the chunker prepends weighs as much as the content when the content is
-    # twelve words: the stub scored 0.87 against a 0.90 threshold and the test was
-    # measuring its own scale rather than the behaviour.
-    same = " ".join(
-        [
-            "identical content about kamailio dispatcher failover and sip routing here",
-            "the dispatcher module distributes calls across a set of gateways",
-            "failover happens when a destination stops answering options pings",
-            "sip routing rules live in the kamailio configuration file",
-            "load balancing uses the algorithm configured per dispatcher set",
-        ]
-    )
-    a = _create(client, "Copy one", same)
-    b = _create(client, "Copy two", same)
-    _drain()
+RUNBOOK = """## Failover
 
-    pairs = client.get("/api/insights").json()["duplicates"]["pairs"]
-    assert any({p["a"]["slug"], p["b"]["slug"]} == {a, b} for p in pairs)
-    assert all(p["score"] >= suggest.DUP_THRESHOLD for p in pairs)
+The dispatcher module distributes calls across a set of gateways and marks a destination
+as down when it stops answering options pings.
+
+## Routing
+
+SIP routing rules live in the kamailio configuration file, one block per trunk.
+
+## Balancing
+
+Load balancing uses the algorithm configured for each dispatcher set.
+"""
+
+
+def _duplicate_slugs(client) -> list[set[str]]:
+    duplicates = client.get("/api/insights").json()["duplicates"]
+    assert duplicates["mode"] == "text"
+    return [{p["a"]["slug"], p["b"]["slug"]} for p in duplicates["pairs"]]
+
+
+@pytest.mark.parametrize("mode", ["client", "client_fts"])
+def test_insights_detects_an_edited_copy(mode, request):
+    """With and without semantic search: the comparison reads the text."""
+    client = request.getfixturevalue(mode)
+    _register(client)
+    a = _create(client, "Original", RUNBOOK)
+    first, second, third = RUNBOOK.split("\n## ")
+    edited = (
+        f"---\ntype: Runbook\n---\n## {third}\n{first}\n\n## {second.upper()}\nReviewed in May."
+    )
+    b = _create(client, "Copy", edited)
+    assert _duplicate_slugs(client) == [{a, b}]
+
+
+def test_insights_same_subject_is_not_a_duplicate(client):
+    """Pages the encoder cannot tell apart are still different pages."""
+    _register(client)
+    _create(client, "Failover", RUNBOOK)
+    _create(
+        client,
+        "Dispatcher incident",
+        "A gateway in the kamailio dispatcher set stopped answering, so calls to that trunk "
+        "failed until the routing file was reloaded and the destination came back.",
+    )
+    _drain()
+    assert _duplicate_slugs(client) == []
+
+
+def test_insights_empty_pages_are_not_duplicates(client):
+    _register(client)
+    _create(client, "Empty one", "")
+    _create(client, "Empty two", "---\ntype: Concept\n---\n")
+    assert _duplicate_slugs(client) == []
 
 
 def test_insights_off_modes_without_semantic(client_fts):
     _register(client_fts)
     _create(client_fts, "Solo", "just one page")
     body = client_fts.get("/api/insights").json()
-    assert body["duplicates"]["mode"] == "off"
     assert body["clusters"]["mode"] == "off"
 
 
