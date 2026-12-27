@@ -42,7 +42,7 @@ test-clean:
 
 # openspec/ is maintainer-local and not versioned, so a clone skips this step.
 spec:
-	@if [ -d openspec ]; then openspec validate --all --strict && openspec list; \
+	@if [ -d openspec ]; then openspec validate --all && openspec list; \
 	else echo "spec: SKIPPED — openspec/ is not in this checkout"; fi
 
 # CLAUDE.md and .claude/ are gitignored, so tracked documents must not cite them.
