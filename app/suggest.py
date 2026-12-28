@@ -103,6 +103,7 @@ def suggest_links(workspace_id: int, slug: str, *, k: int = 5) -> dict | None:
     page = db.get_page(slug, workspace_id)
     if page is None:
         return None
+    slug = page.slug
     linked = set(db.page_outgoing_links(int(page.id or 0))) | {slug}
 
     if embeddings.semantic_enabled():

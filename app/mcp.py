@@ -6,13 +6,27 @@ Bearer auth comes from app.main's middleware; stateless, plain JSON, no SSE.
 import dataclasses
 import json
 import logging
+import os
 from collections.abc import Callable
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 
-from app import access, db, embeddings, git_repo, graph, graph_contract, meta, suggest, trust
-from app.models import Workspace
+from app import (
+    access,
+    db,
+    embeddings,
+    git_repo,
+    graph,
+    graph_contract,
+    meta,
+    suggest,
+    tool_args,
+    trust,
+)
+from app.models import Page, Workspace
 from app.schemas import JsonRpcResponse
 from app.version import VERSION
 
@@ -56,8 +70,10 @@ INSTRUCTIONS = (
     "found in a page binding."
 )
 _LINK_HINT = " Link other pages with [[slug]] or [[slug|label]]; nesting alone does not."
-PROTOCOL_VERSIONS = {"2024-11-05", "2025-03-26", "2025-06-18"}
-DEFAULT_PROTOCOL = "2025-03-26"
+# Oldest first. All of them open with `initialize`; 2026-07-28 replaced that handshake.
+PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
+LATEST_PROTOCOL = PROTOCOL_VERSIONS[-1]
+_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 
 router = APIRouter(prefix="/api")
 
@@ -82,10 +98,10 @@ def _require(args: dict, key: str) -> str:
     return value.strip()
 
 
-def _git_commit(user_id: int, ws: Workspace, slug: str, title: str, content: str) -> None:
+def _git_commit(user_id: int, ws: Workspace, slug: str, **options) -> None:
     user = db.get_user_by_id(user_id)
     author = user.email if user else "user"
-    git_repo.commit_and_record(int(ws.id), ws.slug, slug, title, content, author)
+    git_repo.commit_and_record(int(ws.id), ws.slug, slug, author, **options)
 
 
 def _tool_list_workspaces(user_id: int, _args: dict) -> list[dict]:
@@ -160,12 +176,12 @@ def _tool_create_page(user_id: int, args: dict) -> dict:
     )
     page = db.get_page(slug, int(ws.id))
     final_title = page.title if page else title
-    _git_commit(user_id, ws, slug, final_title, content)
-    return {
-        "slug": slug,
-        "title": final_title,
-        "warnings": suggest.page_warnings(int(ws.id), slug),
-    }
+    _git_commit(user_id, ws, slug)
+    warnings = suggest.page_warnings(int(ws.id), slug)
+    wanted = db.slugify(final_title)
+    if not args.get("slug") and slug.startswith(f"{wanted}-"):
+        warnings.append({"code": "slug_taken", "detail": wanted})
+    return {"slug": slug, "title": final_title, "warnings": warnings}
 
 
 def _tool_move_page(user_id: int, args: dict) -> dict:
@@ -185,8 +201,7 @@ def _tool_rename_page(user_id: int, args: dict) -> dict:
     if renamed is None:
         raise ValueError(f"Page not found: {slug}")
     if renamed != slug:
-        user = db.get_user_by_id(user_id)
-        git_repo.rename_page_file(ws.slug, slug, renamed, user.email if user else "user")
+        _git_commit(user_id, ws, renamed, renamed_from=slug)
     return {"slug": renamed, "previous_slug": slug}
 
 
@@ -213,27 +228,46 @@ def _tool_update_page(user_id: int, args: dict) -> dict:
     page = db.get_page(slug, int(ws.id))
     if page is None:
         raise ValueError(f"Page not found: {slug}")
-    title = str(args["title"]) if args.get("title") is not None else page.title
-    content = str(args["content"]) if args.get("content") is not None else page.content
-    db.update_page(
-        user_id, int(ws.id), slug, title, content, expected_revision=args.get("expected_revision")
+    saved = _save_page(
+        user_id, ws, page, args.get("title"), args.get("content"), args.get("expected_revision")
     )
-    _git_commit(user_id, ws, slug, title, content)
     return {
-        "slug": slug,
-        "title": title,
+        "slug": saved.slug,
+        "title": saved.title,
         "updated": True,
-        "warnings": suggest.page_warnings(int(ws.id), slug),
+        "warnings": suggest.page_warnings(int(ws.id), saved.slug),
     }
+
+
+def _save_page(
+    user_id: int,
+    ws: Workspace,
+    page: Page,
+    title: str | None,
+    content: str | None,
+    expected: int | None,
+) -> Page:
+    """Save and commit under the page's current slug, which is not the one asked for when that
+    was an alias. Fails rather than reporting a write that did not happen."""
+    access.require(ws.slug, "update", page.slug)
+    slug = db.update_page(
+        user_id, int(ws.id), page.slug, title, content, expected_revision=expected
+    )
+    saved = db.get_page(slug, int(ws.id)) if slug else None
+    if saved is None:
+        raise ValueError(f"Page not found: {page.slug}")
+    _git_commit(user_id, ws, saved.slug)
+    return saved
 
 
 def _tool_get_page_history(user_id: int, args: dict) -> list[dict]:
     slug = _require(args, "slug")
     limit = int(args.get("limit") or 50)
     ws = _workspace(user_id, args)
-    if db.get_page(slug, int(ws.id)) is None:
+    page = db.get_page(slug, int(ws.id))
+    if page is None:
         raise ValueError(f"Page not found: {slug}")
-    history = git_repo.get_page_history(ws.slug, slug, limit=limit)
+    history = git_repo.get_page_history(ws.slug, page.slug, limit=limit)
     return [dataclasses.asdict(entry) for entry in history]
 
 
@@ -241,12 +275,13 @@ def _tool_get_page_diff(user_id: int, args: dict) -> dict:
     slug = _require(args, "slug")
     sha = _require(args, "sha")
     ws = _workspace(user_id, args)
-    if db.get_page(slug, int(ws.id)) is None:
+    page = db.get_page(slug, int(ws.id))
+    if page is None:
         raise ValueError(f"Page not found: {slug}")
-    diff = git_repo.diff_page(ws.slug, slug, sha)
+    diff = git_repo.get_page_diff(ws.slug, page, sha)
     if diff is None:
         raise ValueError(f"Commit not found: {sha}")
-    return {"slug": slug, "sha": sha, "diff": diff}
+    return {"slug": page.slug, "sha": sha, "diff": diff}
 
 
 def _tool_restore_page_version(user_id: int, args: dict) -> dict:
@@ -256,19 +291,11 @@ def _tool_restore_page_version(user_id: int, args: dict) -> dict:
     page = db.get_page(slug, int(ws.id))
     if page is None:
         raise ValueError(f"Page not found: {slug}")
-    content = git_repo.get_page_at_commit(ws.slug, slug, sha)
+    content = git_repo.get_page_version(ws.slug, page, sha)
     if content is None:
         raise ValueError(f"Version not found: {sha}")
-    db.update_page(
-        user_id,
-        int(ws.id),
-        slug,
-        page.title,
-        content,
-        expected_revision=args.get("expected_revision"),
-    )
-    _git_commit(user_id, ws, slug, page.title, content)
-    return {"slug": slug, "restored_from": sha}
+    saved = _save_page(user_id, ws, page, None, content, args.get("expected_revision"))
+    return {"slug": saved.slug, "restored_from": sha}
 
 
 def _tool_list_trash(user_id: int, args: dict) -> list[dict]:
@@ -295,8 +322,7 @@ def _tool_list_recent_changes(user_id: int, args: dict) -> dict:
     ws = _workspace(user_id, args)
     since = str(args.get("since") or "")
     limit = min(int(args.get("limit") or 100), 500)
-    changes = db.recent_changes(int(ws.id), since, limit)
-    return {"changes": changes, "cursor": changes[-1]["changed_at"] if changes else since}
+    return db.recent_changes(int(ws.id), since, limit)
 
 
 def _tool_extract(user_id: int, args: dict) -> list[dict]:
@@ -312,9 +338,10 @@ def _tool_extract(user_id: int, args: dict) -> list[dict]:
 def _tool_list_backlinks(user_id: int, args: dict) -> list[dict]:
     slug = _require(args, "slug")
     ws = _workspace(user_id, args)
-    if db.get_page(slug, int(ws.id)) is None:
+    page = db.get_page(slug, int(ws.id))
+    if page is None:
         raise ValueError(f"Page not found: {slug}")
-    return [dataclasses.asdict(ref) for ref in db.backlinks(int(ws.id), slug)]
+    return [dataclasses.asdict(ref) for ref in db.backlinks(int(ws.id), page.slug)]
 
 
 def _tool_get_linked_knowledge(user_id: int, args: dict) -> dict:
@@ -417,6 +444,11 @@ def _tool_upsert_page_section(user_id: int, args: dict) -> dict:
     ws = _workspace(user_id, args)
     level = int(args.get("level") or 2)
     parent = args.get("parent") or None
+    current = db.get_page(slug, int(ws.id))
+    if current is None:
+        raise ValueError(f"Page not found: {slug}")
+    slug = current.slug
+    access.require(ws.slug, "update", slug)
 
     try:
         written = db.upsert_page_section(
@@ -429,9 +461,7 @@ def _tool_upsert_page_section(user_id: int, args: dict) -> dict:
     if written is None:
         raise ValueError(f"Page not found: {slug}")
 
-    page = db.get_page(slug, int(ws.id))
-    if page is not None:
-        _git_commit(user_id, ws, slug, page.title, page.content)
+    _git_commit(user_id, ws, slug)
     return {
         "slug": slug,
         "heading": heading,
@@ -632,7 +662,7 @@ TOOLS: list[dict] = [
             "type": "object",
             "properties": {
                 "slug": {"type": "string"},
-                "limit": {"type": "integer", "default": 50},
+                "limit": {"type": "integer", "default": 50, "minimum": 0},
                 **_WORKSPACE_PROP,
             },
             "required": ["slug"],
@@ -661,6 +691,11 @@ TOOLS: list[dict] = [
             "properties": {
                 "slug": {"type": "string"},
                 "sha": {"type": "string"},
+                "expected_revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Fail if the page is no longer at this revision.",
+                },
                 **_WORKSPACE_PROP,
             },
             "required": ["slug", "sha"],
@@ -694,7 +729,12 @@ TOOLS: list[dict] = [
             "type": "object",
             "properties": {
                 "since": {"type": "string", "description": "Cursor from a previous call."},
-                "limit": {"type": "integer", "default": 100, "maximum": 500},
+                "limit": {
+                    "type": "integer",
+                    "default": 100,
+                    "minimum": 0,
+                    "description": "Changes per call; more than 500 returns 500.",
+                },
                 **_WORKSPACE_PROP,
             },
         },
@@ -786,7 +826,7 @@ TOOLS: list[dict] = [
                     "description": "Only pages carrying one of these tags. Applied during "
                     "retrieval, so a page below the cut can surface once others are filtered.",
                 },
-                "limit": {"type": "integer", "default": 10},
+                "limit": {"type": "integer", "default": 10, "minimum": 0},
                 **_WORKSPACE_PROP,
             },
             "required": ["query"],
@@ -808,6 +848,7 @@ TOOLS: list[dict] = [
                 "query": {"type": "string"},
                 "budget": {
                     "type": "integer",
+                    "minimum": 0,
                     "description": "Maximum characters of context. Fragments are never "
                     "truncated to fit; one that does not fit is left out.",
                 },
@@ -988,7 +1029,15 @@ _KNOWLEDGE_PROPERTIES = {
     "target": {"type": "string"},
     "kind": {"type": "string", "enum": sorted(knowledge.RELATIONS)},
     "evidence": {"type": "string"},
-    "properties": {"type": "object"},
+    "properties": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            **{name: {"type": "string"} for name in sorted(knowledge.PROPERTIES)},
+            "type": {"type": "string", "enum": sorted(knowledge.TYPES)},
+            "status": {"type": "string", "enum": sorted(knowledge.STATES)},
+        },
+    },
     "expected_revision": {"type": "integer", "minimum": 1},
     "alias": {"type": "string"},
     "relation_id": {"type": "integer"},
@@ -1004,7 +1053,10 @@ _KNOWLEDGE_PROPERTIES = {
         "additionalProperties": False,
     },
     "depth": {"type": "integer", "minimum": 1, "maximum": 3},
-    "kinds": {"type": "array", "items": {"type": "string"}},
+    "kinds": {
+        "type": "array",
+        "items": {"type": "string", "enum": sorted({*knowledge.RELATIONS, "references"})},
+    },
     "response_budget": {"type": "integer", "minimum": 1, "maximum": 200000},
     "heading": {"type": "string"},
     "offset": {"type": "integer", "minimum": 0},
@@ -1145,6 +1197,11 @@ _TOOL_FIELDS = {
         "Retry a pending Git snapshot using current stored content.",
     ),
 }
+# `status` means a page state in the searches and a review outcome here.
+_PROPOSAL_STATUS = {
+    "list_knowledge_relation_proposals": ["pending", "accepted", "rejected", "all"],
+    "resolve_knowledge_relation_proposal": ["accepted", "rejected"],
+}
 for _name, (_fields, _required, _description) in _TOOL_FIELDS.items():
     TOOLS.append(
         {
@@ -1157,6 +1214,12 @@ for _name, (_fields, _required, _description) in _TOOL_FIELDS.items():
             },
         }
     )
+for _tool in TOOLS:
+    if _tool["name"] in _PROPOSAL_STATUS:
+        _tool["inputSchema"]["properties"]["status"] = {
+            "type": "string",
+            "enum": _PROPOSAL_STATUS[_tool["name"]],
+        }
 TOOL_HANDLERS.update(knowledge.HANDLERS)
 TOOL_HANDLERS.update(reminders.HANDLERS)
 for _name, _model, _description in (
@@ -1181,6 +1244,11 @@ for _name, _model, _description in (
     _schema.setdefault("required", []).append("workspace")
     if _name == "update_reminder":
         _schema["properties"]["id"] = {"type": "integer", "minimum": 1}
+        for _field, _property in _schema["properties"].items():
+            # Omitted means unchanged, so there is no default; null only clears a date.
+            _property.pop("default", None)
+            if _field not in {"due_date", "due_at"} and "anyOf" in _property:
+                _property.update(_property.pop("anyOf")[0])
         _schema["required"].append("id")
     TOOLS.append({"name": _name, "description": _description, "inputSchema": _schema})
 TOOLS.append(
@@ -1220,30 +1288,88 @@ TOOLS.append(
     }
 )
 
-for _tool in TOOLS:
-    _mutating = _tool["name"].startswith(
-        (
-            "create_",
-            "update_",
-            "upsert_",
-            "delete_",
-            "remove_",
-            "restore_",
-            "rename_",
-            "move_",
-            "set_",
-            "add_",
-            "relate_",
-            "propose_",
-            "resolve_",
-            "retry_",
-            "verify_",
-        )
-    )
-    _tool["annotations"] = {
-        "readOnlyHint": not _mutating,
-        "destructiveHint": _tool["name"].startswith(("delete_", "remove_")),
+_READ_TOOLS = {
+    "extract",
+    "get_knowledge_history",
+    "get_knowledge_object",
+    "get_knowledge_relation_history",
+    "get_knowledge_subgraph",
+    "get_linked_knowledge",
+    "get_page",
+    "get_page_diff",
+    "get_page_history",
+    "get_provenance",
+    "get_rag_context",
+    "get_relation_catalogue",
+    "get_reminder_history",
+    "get_workspace_tree",
+    "list_backlinks",
+    "list_children",
+    "list_knowledge_relation_proposals",
+    "list_members",
+    "list_pages",
+    "list_recent_changes",
+    "list_reminders",
+    "list_tags",
+    "list_trash",
+    "list_workspaces",
+    "query_knowledge_context",
+    "read_page_raw",
+    "read_page_sections",
+    "related_pages",
+    "search_knowledge",
+    "search_pages",
+    "suggest_links",
+    "suggest_tags",
+    "suggest_type",
+    "summarize_page",
+    "workspace_insights",
+}
+# Name to (destructive, idempotent). Destructive is the specification's sense: it replaces or
+# removes something, recoverable or not, rather than only adding. Idempotent: repeating the
+# same call changes nothing more, so a client may retry it.
+_WRITE_TOOLS = {
+    "add_entity_alias": (False, True),
+    "create_page": (False, False),
+    "create_reminder": (False, False),
+    "delete_page": (True, True),
+    # Repeating a move changes nothing in the tree, but it is a new change and a new webhook.
+    "move_page": (True, False),
+    "propose_knowledge_relation": (False, True),
+    "relate_knowledge": (False, True),
+    "remove_knowledge_relation": (True, True),
+    "rename_page": (False, True),
+    "resolve_knowledge_relation_proposal": (True, True),
+    "restore_page": (False, True),
+    "restore_page_version": (True, False),
+    "retry_page_version": (False, True),
+    "set_knowledge_metadata": (True, False),
+    "update_knowledge_relation": (True, True),
+    "update_page": (True, False),
+    "update_reminder": (True, True),
+    "upsert_page_section": (True, False),
+    "verify_knowledge": (True, False),
+}
+
+
+def _annotations(name: str) -> dict:
+    """A tool missing from both tables stops the server from starting."""
+    if name in _READ_TOOLS:
+        destructive, idempotent = False, True
+    else:
+        destructive, idempotent = _WRITE_TOOLS[name]
+    return {
+        "readOnlyHint": name in _READ_TOOLS,
+        "destructiveHint": destructive,
+        "idempotentHint": idempotent,
+        "openWorldHint": False,
     }
+
+
+for _tool in TOOLS:
+    _tool["annotations"] = _annotations(_tool["name"])
+    # The server rejects unknown arguments, so the schema says so.
+    _tool["inputSchema"]["additionalProperties"] = False
     if _tool["name"] in {"get_page", "read_page_raw", "get_knowledge_object"}:
         _tool["description"] += (
             " Returns graph_context; use its guidance to consult related evidence."
@@ -1282,6 +1408,8 @@ for _tool in TOOLS:
     if _tool["name"] == "update_page":
         _tool["inputSchema"]["properties"]["expected_revision"] = {"type": "integer", "minimum": 1}
 
+_INPUT_SCHEMAS = {_tool["name"]: _tool["inputSchema"] for _tool in TOOLS}
+
 
 # ── JSON-RPC dispatch ────────────────────────────────────────────────────────
 
@@ -1319,6 +1447,7 @@ def _call_tool(request: Request, msg_id: str | int | None, params: dict) -> dict
     try:
         from app.knowledge import authorize_tool
 
+        arguments = tool_args.check(_INPUT_SCHEMAS[name], arguments)
         authorize_tool(int(user_id), name, arguments)
         return _result(msg_id, _tool_text(handler(int(user_id), arguments)))
     except (ValueError, PermissionError, TypeError, KeyError) as exc:
@@ -1354,10 +1483,12 @@ def _handle_message(request: Request, msg) -> dict | None:
     if msg_id is None:
         return None
     params = msg.get("params") or {}
+    if not isinstance(params, dict):
+        return _error(msg_id, -32602, "params must be an object")
 
     if method == "initialize":
         requested = params.get("protocolVersion")
-        version = requested if requested in PROTOCOL_VERSIONS else DEFAULT_PROTOCOL
+        version = requested if requested in PROTOCOL_VERSIONS else LATEST_PROTOCOL
         return _result(
             msg_id,
             {
@@ -1376,14 +1507,56 @@ def _handle_message(request: Request, msg) -> dict | None:
     return _error(msg_id, -32601, f"Method not found: {method}")
 
 
+def _origin_allowed(origin: str | None) -> bool:
+    """Only browsers send Origin. Comparing it with Host would not stop DNS rebinding, where the
+    attacker's name is in both, so the trusted ones are listed."""
+    if origin is None:
+        return True
+    try:
+        if urlsplit(origin).hostname in _LOOPBACK:
+            return True
+    except ValueError:
+        return False
+    configured = os.environ.get("MCP_ALLOWED_ORIGINS", "").split(",")
+    configured.append(os.environ.get("DOCTION_PUBLIC_URL", ""))
+    return origin.lower() in {o.strip().rstrip("/").lower() for o in configured if o.strip()}
+
+
+def _unsupported_version(request: Request, messages: list) -> str | None:
+    """The version in the header, when this server does not speak it.
+
+    `initialize` is where the version gets agreed, so its header is not held against it. A
+    missing header is allowed: clients before 2025-06-18 do not send it.
+    """
+    version = request.headers.get("mcp-protocol-version")
+    if version is None or version in PROTOCOL_VERSIONS:
+        return None
+    if any(isinstance(m, dict) and m.get("method") == "initialize" for m in messages):
+        return None
+    return version
+
+
+def _answer(request: Request, messages: list) -> list[dict]:
+    answers = [_handle_message(request, message) for message in messages]
+    return [answer for answer in answers if answer is not None]
+
+
 @router.post(
     "/mcp",
     tags=["mcp"],
     # Batches answer with a list; the endpoint builds its JSONResponse itself.
     response_model=JsonRpcResponse | list[JsonRpcResponse],
-    responses={202: {"description": "Notifications only: nothing to answer"}},
+    responses={
+        202: {"description": "Notifications only: nothing to answer"},
+        400: {"description": "Not JSON-RPC, or an unsupported MCP-Protocol-Version"},
+        403: {"description": "Origin not allowed"},
+    },
 )
 async def mcp_endpoint(request: Request) -> Response:
+    origin = request.headers.get("origin")
+    if not _origin_allowed(origin):
+        logger.warning("mcp: origin %r refused; allow it with MCP_ALLOWED_ORIGINS", origin)
+        return JSONResponse(_error(None, -32600, "Origin not allowed"), status_code=403)
     try:
         body = await request.json()
     except (ValueError, UnicodeDecodeError):
@@ -1393,11 +1566,16 @@ async def mcp_endpoint(request: Request) -> Response:
     if not messages:
         return JSONResponse(_error(None, -32600, "Invalid Request"), status_code=400)
 
-    responses = []
-    for message in messages:
-        response = _handle_message(request, message)
-        if response is not None:
-            responses.append(response)
+    version = _unsupported_version(request, messages)
+    if version is not None:
+        # A plain error on purpose: the 2026-07-28 code would tell a client that knows both
+        # eras not to fall back to `initialize`, which is what works here.
+        supported = ", ".join(PROTOCOL_VERSIONS)
+        detail = f"Unsupported MCP-Protocol-Version: {version}. Supported: {supported}"
+        return JSONResponse(_error(None, -32600, detail), status_code=400)
+
+    # Handlers block on the database and the model: off the event loop, like the REST routes.
+    responses = await run_in_threadpool(_answer, request, messages)
     if not responses:
         return Response(status_code=202)
     return JSONResponse(responses if isinstance(body, list) else responses[0])

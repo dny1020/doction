@@ -27,6 +27,7 @@ that is public on GitHub.
 | --- | --- | --- |
 | `SECURE_COOKIES` | off | Set to `1` when a TLS-terminating proxy is in front. Marks the session cookie `Secure`, so it is never sent over plain HTTP. Leaving it off on a public instance means the session cookie travels in the clear on any accidental HTTP request. |
 | `DISABLE_REGISTRATION` | off | Set to `1` to close public sign-up. **Registration is open by default**: on a reachable instance, anyone who finds the URL can create an account. With the flag set, the first user can still register — so a fresh instance is never locked out — and everyone after that has to be added as a workspace member by an owner. |
+| `MCP_ALLOWED_ORIGINS` | empty | Comma-separated origins, e.g. `https://inspector.example.com`, whose pages may call `/api/mcp` from a browser. `localhost` and `DOCTION_PUBLIC_URL` are always allowed. Clients that are not browsers send no `Origin` and do not need it. |
 
 ## Licence compliance
 

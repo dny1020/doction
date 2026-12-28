@@ -46,6 +46,7 @@ services:
       OCR_LANGS: ${OCR_LANGS:-eng+spa}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DOCTION_PUBLIC_URL: ${DOCTION_PUBLIC_URL:-}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]

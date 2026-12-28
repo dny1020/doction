@@ -61,6 +61,17 @@ curl -s -X POST $DOCTION/api/mcp \
 #  "capabilities":{"tools":{}},"serverInfo":{"name":"doction","version":"0.31.3"}}}
 ```
 
+### Protocol versions and browsers
+
+The server speaks `2024-11-05`, `2025-03-26`, `2025-06-18` and `2025-11-25`, and offers the
+last one to a client that asks for any other. Once connected, an `MCP-Protocol-Version` header
+with a version outside that list gets a 400; leaving the header out is accepted.
+
+Browsers send an `Origin` header, and an unknown one gets a 403, so a web page cannot use the
+server behind your back. `localhost` and the origin in `DOCTION_PUBLIC_URL` are allowed; add
+others with `MCP_ALLOWED_ORIGINS`, described in [configuration](configuration.md). Command-line
+and desktop clients send no `Origin` and are not affected.
+
 ## The five tools that cover most work
 
 An agent's loop is: find something, gather context, understand the shape of the workspace,
@@ -88,6 +99,7 @@ whole page to add a paragraph produces a diff nobody can review.
 | `unclosed_code_block` | a code fence that never closes |
 | `unresolved_links` | wikilinks to pages that do not exist (yet) |
 | `unlinked_page` | nothing links to the page and it links to nothing |
+| `slug_taken` | the slug the title gives was in use, so the page got a numbered one |
 
 ## Choosing between the search tools
 
@@ -253,6 +265,17 @@ says with `resolved` whether it exists. Typed relations carry `assertion`: `asse
 directly, `confirmed` when they come from an accepted proposal. Portable workspace archives do not
 include verifications: an edited file could forge them.
 
+### Arguments and annotations
+
+- Arguments are checked against each tool's `inputSchema` before it runs. An unknown name, a
+  missing one or a value out of range is an `INVALID_ARGUMENT` that says which one to fix, and
+  nothing is written. Quoted numbers, a single string where a list of strings is expected,
+  `null` for an optional argument and `""` for an optional number or list are still accepted.
+- Every tool declares `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`.
+  Tools that replace text, such as `update_page` and `upsert_page_section`, are marked
+  destructive even though history keeps the previous version, so a client may ask before
+  running them.
+
 ### Concurrent writes and retries
 
 - `upsert_page_section` locks the page before reading and changing it, preserving concurrent edits
@@ -263,6 +286,22 @@ include verifications: an edited file could forge them.
 - `create_page` accepts `idempotency_key` (also REST `POST /api/pages`). Keys are workspace-scoped;
   identical retries return the same page, while changed payloads or a trashed target return conflict.
   Use a stable conversation/event ID, not a timestamp generated again on every retry.
+- `update_page`, `restore_page_version` and `upsert_page_section` accept a former slug and
+  write to the page it now names; the answer carries the current slug. A write that could not
+  be saved is an error, never a success.
+- `update_page` keeps whatever you leave out as it is stored when the change is written, so a
+  new title never undoes someone else's new body, nor the other way round.
+- A `slug` given to `create_page`, or the `new_slug` of `rename_page`, that is already in use is a
+  `CONFLICT`. Without `slug`, `create_page` numbers the one from the title and says so in
+  `warnings`.
+- A token limited to certain pages reads and writes them by their current slugs. After a rename,
+  the grant has to name the new one; the former slug gives no access.
+- `relate_knowledge` can be repeated safely. If the relation exists with other evidence or
+  provenance, it answers `CONFLICT` with the `relation_id` and revision to pass to
+  `update_knowledge_relation`.
+- The `cursor` of `list_recent_changes` is opaque: pass it back as `since` unchanged. The last
+  change may come back once more. A save still being written while its second is read can be
+  missed, so do not use the list as an audit log.
 - MCP errors keep the original human-readable text and add
   `structuredContent.error` with `code` and `message`. Codes include `FORBIDDEN`, `CONFLICT`,
   `NOT_FOUND` and `INVALID_ARGUMENT`. Successful object results also provide `structuredContent`.

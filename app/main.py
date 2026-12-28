@@ -177,7 +177,9 @@ def _api_workspace(request: Request, user_id: int) -> int:
         request.method, "read"
     )
     # The middleware guards the route; this also guards default-workspace fallback.
-    access.require(ws.slug, action, request.path_params.get("slug"))
+    from app.knowledge import require_page
+
+    require_page(ws, action, request.path_params.get("slug"))
     return int(ws.id)
 
 
@@ -517,7 +519,7 @@ def api_create_page(request: Request, body: _PageIn):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     page = db.get_page(slug, wid)
     title = page.title if page else body.title
-    _commit_page(request, wid, slug, title, page.content if page else body.content)
+    _commit_page(request, wid, slug)
     return {"slug": slug, "title": title}
 
 
@@ -537,8 +539,10 @@ def api_tag_pages(request: Request, tag: str):
 def api_changes(request: Request, since: str = "", limit: int = Query(100, ge=1, le=500)):
     """What changed after `since` (an earlier `cursor`), for an agent catching up."""
     uid = _api_user(request)
-    changes = db.recent_changes(_api_workspace(request, uid), since, limit)
-    return {"changes": changes, "cursor": changes[-1]["changed_at"] if changes else since}
+    try:
+        return db.recent_changes(_api_workspace(request, uid), since, limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @api_router.get("/pages/{slug}/history", tags=["pages"], response_model=list[out.HistoryEntry])
@@ -548,7 +552,7 @@ def api_page_history(request: Request, slug: str, limit: int = 50):
     page = db.get_page(slug, wid)
     if page is None:
         raise HTTPException(status_code=404, detail="Page not found")
-    return git_repo.get_page_history(_workspace_slug(request, wid), slug, limit=limit)
+    return git_repo.get_page_history(_workspace_slug(request, wid), page.slug, limit=limit)
 
 
 @api_router.get("/pages/{slug}/history/{sha}", tags=["pages"], response_model=out.PageAtCommit)
@@ -558,10 +562,10 @@ def api_page_at_commit(request: Request, slug: str, sha: str):
     page = db.get_page(slug, wid)
     if page is None:
         raise HTTPException(status_code=404, detail="Page not found")
-    content = git_repo.get_page_at_commit(_workspace_slug(request, wid), slug, sha)
+    content = git_repo.get_page_version(_workspace_slug(request, wid), page, sha)
     if content is None:
         raise HTTPException(status_code=404, detail="Commit not found")
-    return {"slug": slug, "sha": sha, "content": content}
+    return {"slug": page.slug, "sha": sha, "content": content}
 
 
 @api_router.get("/pages/{slug}/history/{sha}/diff", tags=["pages"], response_model=out.PageDiff)
@@ -571,10 +575,10 @@ def api_page_diff(request: Request, slug: str, sha: str):
     page = db.get_page(slug, wid)
     if page is None:
         raise HTTPException(status_code=404, detail="Page not found")
-    diff = git_repo.diff_page(_workspace_slug(request, wid), slug, sha)
+    diff = git_repo.get_page_diff(_workspace_slug(request, wid), page, sha)
     if diff is None:
         raise HTTPException(status_code=404, detail="Commit not found")
-    return {"slug": slug, "sha": sha, "diff": diff}
+    return {"slug": page.slug, "sha": sha, "diff": diff}
 
 
 @api_router.get("/pages/{slug}/raw", response_class=PlainTextResponse, tags=["pages"])
@@ -620,15 +624,13 @@ def api_update_page(request: Request, slug: str, body: _PagePatch):
     page = db.get_page(slug, wid)
     if page is None:
         raise HTTPException(status_code=404, detail="Page not found")
-    new_title = body.title if body.title is not None else page.title
-    new_content = body.content if body.content is not None else page.content
     try:
-        db.update_page(
+        saved = db.update_page(
             uid,
             wid,
-            slug,
-            new_title,
-            new_content,
+            page.slug,
+            body.title,
+            body.content,
             expected_revision=body.expected_revision,
             source_documents=body.source_documents,
         )
@@ -636,8 +638,11 @@ def api_update_page(request: Request, slug: str, body: _PagePatch):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _commit_page(request, wid, slug, new_title, new_content)
-    return {"slug": slug, "title": new_title, "updated": True}
+    page = db.get_page(saved, wid) if saved else None
+    if page is None:
+        raise HTTPException(status_code=404, detail="Page not found")
+    _commit_page(request, wid, page.slug)
+    return {"slug": page.slug, "title": page.title, "updated": True}
 
 
 @api_router.post("/pages/{slug}/move", tags=["pages"], response_model=out.PageMoved)
@@ -661,13 +666,14 @@ def api_rename_page(request: Request, slug: str, body: _RenameIn):
     wid = _api_workspace(request, uid)
     try:
         renamed = db.rename_page(wid, slug, body.slug)
+    except db.RevisionConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if renamed is None:
         raise HTTPException(status_code=404, detail="Page not found")
     if renamed != slug:
-        author = getattr(request.state, "user_email", None) or "user"
-        git_repo.rename_page_file(_workspace_slug(request, wid), slug, renamed, author)
+        _commit_page(request, wid, renamed, renamed_from=slug)
     return {"slug": renamed, "previous_slug": slug}
 
 
@@ -962,7 +968,7 @@ def api_page_view(request: Request, slug: str):
     # `or 0`: get_page always fills id, but the dataclass declares it optional.
     breadcrumbs = db.get_ancestors(int(page.id or 0), wid)
     children = db.list_child_pages(wid, int(page.id or 0))
-    related = db.related_pages(wid, slug) or []
+    related = db.related_pages(wid, page.slug) or []
     return {
         **trust.blocks(wid, [page.slug])[page.slug],
         "origins": [
@@ -990,7 +996,7 @@ def api_page_view(request: Request, slug: str):
                 "title": m.title,
                 "context": [{"text": part.text, "match": part.match} for part in m.context],
             }
-            for m in db.mentions(wid, slug)
+            for m in db.mentions(wid, page.slug)
         ],
         "related": [
             {"slug": r.slug, "title": r.title, "shared_tags": r.shared_tags} for r in related
@@ -1075,18 +1081,13 @@ def api_restore_version(request: Request, slug: str, sha: str):
     if page is None:
         raise HTTPException(status_code=404, detail="Page not found")
     ws_slug = _workspace_slug(request, wid)
-    content = git_repo.get_page_at_commit(ws_slug, slug, sha)
+    content = git_repo.get_page_version(ws_slug, page, sha)
     if content is None:
         raise HTTPException(status_code=404, detail="Version not found")
-    title = page.title
-    new_slug = db.update_page(uid, wid, slug, title, content)
-    effective_slug = new_slug or slug
-    author = getattr(request.state, "user_email", None) or "user"
-    new_sha = git_repo.commit_page(
-        ws_slug, effective_slug, content, author, f"Restore {sha}: {title}"
-    )
-    if new_sha:
-        db.set_page_git_commit(wid, effective_slug, new_sha)
+    effective_slug = db.update_page(uid, wid, page.slug, None, content)
+    if effective_slug is None:
+        raise HTTPException(status_code=404, detail="Page not found")
+    _commit_page(request, wid, effective_slug, message=f"Restore {sha}: {page.title}")
     return {"slug": effective_slug, "ok": True}
 
 
@@ -1099,9 +1100,9 @@ def _workspace_slug(request: Request, wid: int) -> str:
     return ws.slug if ws else "default"
 
 
-def _commit_page(request: Request, wid: int, slug: str, title: str, content: str) -> None:
+def _commit_page(request: Request, wid: int, slug: str, **options) -> None:
     author = getattr(request.state, "user_email", None) or "user"
-    git_repo.commit_and_record(wid, _workspace_slug(request, wid), slug, title, content, author)
+    git_repo.commit_and_record(wid, _workspace_slug(request, wid), slug, author, **options)
 
 
 @asynccontextmanager

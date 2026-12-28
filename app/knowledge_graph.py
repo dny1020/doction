@@ -274,6 +274,8 @@ def change(user_id, args, *, proposal=False):
                 {**normalized, "provenance": prov},
                 user_id,
             )
+        elif not proposal:
+            _check_same_claim(conn, source.id, target["id"], normalized, args)
         if proposal:
             row = conn.execute(
                 (
@@ -287,6 +289,25 @@ def change(user_id, args, *, proposal=False):
     from app.knowledge import relations
 
     return {"relations": relations(int(ws.id), source.id)}
+
+
+def _check_same_claim(conn, source_id, target_id, normalized, args):
+    """Repeating a relation is a retry; new evidence for it would be lost without an error."""
+    row = conn.execute(
+        "SELECT id, revision, evidence, provenance_json FROM knowledge_relations "
+        "WHERE source_id=%s AND target_id=%s AND kind=%s",
+        (source_id, target_id, normalized["kind"]),
+    ).fetchone()
+    stored = json.loads(row["provenance_json"])
+    given = args.get("provenance") or {}
+    if (normalized["evidence"] and normalized["evidence"] != row["evidence"]) or any(
+        stored.get(key) != value for key, value in given.items()
+    ):
+        raise db.RevisionConflict(
+            "This relation already exists with other evidence, which was kept. To replace it, "
+            f"call update_knowledge_relation with relation_id {row['id']} and "
+            f"expected_revision {row['revision']}"
+        )
 
 
 def public_proposal(row, source, target):
@@ -310,6 +331,10 @@ def proposals(user_id, args):
     offset = int(args.get("offset", 0))
     if offset < 0:
         raise ValueError("offset must be nonnegative")
+    slug = args.get("slug")
+    page = db.get_page(slug, int(ws.id)) if slug else None
+    if page is not None:
+        slug = page.slug
     with db.connect() as conn:
         rows = conn.execute(
             "SELECT r.*,s.slug AS source,t.slug AS target FROM knowledge_relation_proposals r "
@@ -323,7 +348,7 @@ def proposals(user_id, args):
         public_proposal(r, r["source"], r["target"])
         for r in rows
         if (status == "all" or r["status"] == status)
-        and (not args.get("slug") or args["slug"] in (r["source"], r["target"]))
+        and (not slug or slug in (r["source"], r["target"]))
         and access.allowed(ws.slug, "read", r["source"])
         and access.allowed(ws.slug, "read", r["target"])
     ]

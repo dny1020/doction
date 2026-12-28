@@ -90,7 +90,7 @@ def link_pages(conn, reminder_id, workspace_id, slugs):
     for slug in slugs:
         if not isinstance(slug, str) or not slug.strip():
             raise ValueError("Document slugs must be nonempty strings")
-        page = db.get_page(slug, workspace_id)
+        page = db.find_page(conn, slug, workspace_id)
         if page is None:
             previous = conn.execute(
                 "SELECT p.id FROM pages p JOIN reminder_pages rp ON rp.page_id = p.id "

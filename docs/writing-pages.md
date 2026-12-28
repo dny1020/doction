@@ -18,7 +18,8 @@ curl -s -X POST $DOCTION/api/pages \
 
 The slug comes from the title, lowercased with spaces turned into hyphens. It is the page's
 identity everywhere: the URL, the API path, the filename in the git repo and the target of a
-wikilink. Pass `slug` explicitly to choose it yourself.
+wikilink. Pass `slug` explicitly to choose it yourself; if it is in use, by a page, one in the
+trash or a former slug, the answer is 409. A slug taken from the title gets a number instead.
 
 `title` is optional. Leave it out and the title is taken from the first line of the content,
 which is what makes a one-line note worth saving without inventing a heading for it.

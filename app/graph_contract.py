@@ -54,13 +54,14 @@ def attach(conn, workspace_id, source_id, slug, relations, user_id, now):
     for relation in relations:
         access.require(workspace, "read", relation["target"])
         target = conn.execute(
-            "SELECT p.id FROM pages p WHERE p.workspace_id = %s AND p.deleted_at IS NULL "
+            "SELECT p.id, p.slug FROM pages p WHERE p.workspace_id = %s AND p.deleted_at IS NULL "
             "AND (p.slug = %s OR EXISTS (SELECT 1 FROM page_aliases a "
             "WHERE a.page_id = p.id AND a.workspace_id = %s AND a.slug = %s))",
             (workspace_id, relation["target"], workspace_id, relation["target"]),
         ).fetchone()
         if target is None:
             raise ValueError(f"Target page not found: {relation['target']}")
+        access.require(workspace, "read", target["slug"])
         inserted = conn.execute(
             "INSERT INTO knowledge_relations "
             "(source_id, target_id, kind, evidence, actor, created_at) "

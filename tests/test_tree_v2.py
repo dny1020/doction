@@ -128,8 +128,9 @@ def test_rename_cannot_steal_an_alias(client):
     client.post(f"/api/pages/{page['slug']}/rename", json={"slug": "dos"}, headers=_h(token))
 
     # "uno" is now an alias, so a new page cannot take that slug.
-    otra = _create(client, token, title="Otra", content="y", slug="uno")
-    assert otra["slug"] != "uno"
+    body = {"title": "Otra", "content": "y", "slug": "uno"}
+    assert client.post("/api/pages", json=body, headers=_h(token)).status_code == 409
+    assert client.get("/api/pages/uno", headers=_h(token)).json()["slug"] == "dos"
 
 
 def test_forward_reference_resolves_when_target_is_created(client):

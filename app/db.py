@@ -1057,39 +1057,62 @@ def list_pages_tree(workspace_id: int) -> list[PageNode]:
 
 
 def get_page(slug: str, workspace_id: int) -> Page | None:
-    # Membership was checked when the workspace was resolved; workspace_id is enough.
     with connect() as conn:
-        row = conn.execute(
-            """
-            SELECT p.*, parent.slug AS parent_slug, parent.title AS parent_title,
-                   editor.email AS updated_by_email, editor.display_name AS updated_by_name
-            FROM pages p
-            LEFT JOIN pages parent ON parent.id = p.parent_id
-            LEFT JOIN users editor ON editor.id = p.updated_by
-            WHERE p.slug = %s AND p.workspace_id = %s AND p.deleted_at IS NULL
-            """,
+        return find_page(conn, slug, workspace_id)
+
+
+def find_page(conn, slug: str, workspace_id: int) -> Page | None:
+    """`get_page` for a caller that already holds a connection."""
+    # Membership was checked when the workspace was resolved; workspace_id is enough.
+    row = conn.execute(
+        """
+        SELECT p.*, parent.slug AS parent_slug, parent.title AS parent_title,
+               editor.email AS updated_by_email, editor.display_name AS updated_by_name
+        FROM pages p
+        LEFT JOIN pages parent ON parent.id = p.parent_id
+        LEFT JOIN users editor ON editor.id = p.updated_by
+        WHERE p.slug = %s AND p.workspace_id = %s AND p.deleted_at IS NULL
+        """,
+        (slug, workspace_id),
+    ).fetchone()
+    if row is None:
+        # A rename leaves an alias so [[wikilinks]] already written keep resolving.
+        alias = conn.execute(
+            "SELECT page_id FROM page_aliases WHERE slug = %s AND workspace_id = %s",
             (slug, workspace_id),
         ).fetchone()
-        if row is None:
-            # A rename leaves an alias so [[wikilinks]] already written keep resolving.
-            alias = conn.execute(
-                "SELECT page_id FROM page_aliases WHERE slug = %s AND workspace_id = %s",
-                (slug, workspace_id),
+        if alias is not None:
+            row = conn.execute(
+                """
+                SELECT p.*, parent.slug AS parent_slug, parent.title AS parent_title,
+                       editor.email AS updated_by_email,
+                       editor.display_name AS updated_by_name
+                FROM pages p
+                LEFT JOIN pages parent ON parent.id = p.parent_id
+                LEFT JOIN users editor ON editor.id = p.updated_by
+                WHERE p.id = %s AND p.deleted_at IS NULL
+                """,
+                (alias["page_id"],),
             ).fetchone()
-            if alias is not None:
-                row = conn.execute(
-                    """
-                    SELECT p.*, parent.slug AS parent_slug, parent.title AS parent_title,
-                           editor.email AS updated_by_email,
-                           editor.display_name AS updated_by_name
-                    FROM pages p
-                    LEFT JOIN pages parent ON parent.id = p.parent_id
-                    LEFT JOIN users editor ON editor.id = p.updated_by
-                    WHERE p.id = %s AND p.deleted_at IS NULL
-                    """,
-                    (alias["page_id"],),
-                ).fetchone()
-        return _to_page(row) if row else None
+    return _to_page(row) if row else None
+
+
+def former_slugs(page_id: int) -> list[str]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT slug FROM page_aliases WHERE page_id = %s ORDER BY slug", (page_id,)
+        ).fetchall()
+        return [row["slug"] for row in rows]
+
+
+def had_content(page_id: int, content: str) -> bool:
+    """Whether some recorded revision of the page has exactly this content."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM knowledge_revisions WHERE page_id = %s AND content = %s LIMIT 1",
+            (page_id, content),
+        ).fetchone()
+        return row is not None
 
 
 def get_ancestors(page_id: int, workspace_id: int) -> list[PageRef]:
@@ -1189,6 +1212,8 @@ def create_page(
             workspace_id=workspace_id,
         )
         slug = unique_slug(conn, base_slug, workspace_id=workspace_id)
+        if requested_slug and slug != base_slug:
+            raise _slug_taken(base_slug)
         row = conn.execute(
             """
             INSERT INTO pages (
@@ -1322,6 +1347,12 @@ class RevisionConflict(ValueError):
     """A retry or edit conflicts with stored knowledge."""
 
 
+def _slug_taken(slug: str) -> RevisionConflict:
+    return RevisionConflict(
+        f"Slug already in use: {slug}. A page, one in the trash or a former slug holds it"
+    )
+
+
 def _write_page(conn, user_id, workspace_id, row, title, content):
     _check_content_size(content)
     previous = conn.execute(
@@ -1348,18 +1379,20 @@ def update_page(
     user_id: int,
     workspace_id: int,
     slug: str,
-    title: str,
-    content: str,
+    title: str | None,
+    content: str | None,
     *,
     expected_revision: int | None = None,
     source_documents: list[int] | None = None,
 ) -> str | None:
-    _check_content_size(content)
-    title = title.strip() or meta.derive_title(content)
+    """Save a page; None keeps the stored title or content, read under the lock."""
+    if content is not None:
+        _check_content_size(content)
     with connect() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (workspace_id,))
         row = conn.execute(
-            "SELECT id, slug, revision FROM pages WHERE slug = %s AND workspace_id = %s "
+            "SELECT id, slug, title, content, revision FROM pages "
+            "WHERE slug = %s AND workspace_id = %s "
             "AND deleted_at IS NULL FOR UPDATE",
             (slug, workspace_id),
         ).fetchone()
@@ -1367,6 +1400,9 @@ def update_page(
             return None
         if expected_revision is not None and row["revision"] != expected_revision:
             raise RevisionConflict("Revision conflict: read the page again before updating")
+        if content is None:
+            content = row["content"]
+        title = row["title"] if title is None else title.strip() or meta.derive_title(content)
         _write_page(conn, user_id, workspace_id, row, title, content)
         _attach_origins(conn, workspace_id, row["id"], source_documents)
         return slug
@@ -1602,6 +1638,8 @@ def move_page(workspace_id: int, slug: str, parent_slug: str | None) -> str | No
     Raises ValueError when the target is missing or the move would create a cycle.
     """
     with connect() as conn:
+        # Two moves at once could each pass the cycle check and close a loop together.
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (workspace_id,))
         row = conn.execute(
             "SELECT id FROM pages WHERE slug = %s AND workspace_id = %s AND deleted_at IS NULL",
             (slug, workspace_id),
@@ -1668,6 +1706,8 @@ def rename_page(workspace_id: int, slug: str, new_slug: str) -> str | None:
             return previous
 
         final = unique_slug(conn, base, workspace_id=workspace_id, ignore_id=page_id)
+        if final != base:
+            raise _slug_taken(base)
         now = _now()
         conn.execute(
             "UPDATE pages SET slug = %s, updated_at = %s WHERE id = %s", (final, now, page_id)
@@ -2188,23 +2228,43 @@ def pages_with_tag(workspace_id: int, tag: str) -> list[dict]:
         return [{"slug": r["slug"], "title": r["title"]} for r in rows]
 
 
-def recent_changes(workspace_id: int, since: str = "", limit: int = 100) -> list[dict]:
-    """Pages saved or deleted from `since` on, oldest first, so the last `changed_at` is the
-    cursor for the next call. Timestamps have one-second resolution, so the cursor is
-    inclusive: the last change can come back once more, but none is ever skipped."""
+def recent_changes(workspace_id: int, since: str = "", limit: int = 100) -> dict:
+    """Pages saved or deleted from the cursor `since` on, oldest first, and the next cursor.
+
+    Timestamps have one-second resolution, so a cursor is a timestamp and is inclusive: the
+    last change can come back once more. When a full batch ends inside
+    a second that is over, `~<page id>` is added to continue after that page; otherwise a second
+    with more changes than `limit` would return the same batch forever. A save that commits
+    after its own second was read past is the one case that can be missed.
+    """
+    changed_at, _, last_id = since.partition("~")
+    if last_id and not (last_id.isascii() and last_id.isdigit() and len(last_id) < 19):
+        raise ValueError("Invalid cursor")
+    # Without an id every page of that second is still to come: ids start at 1.
+    after = int(last_id or 0)
+    now = _now()
     with connect() as conn:
         rows = conn.execute(
             """
-            SELECT slug, title, COALESCE(deleted_at, updated_at) AS changed_at,
-                   deleted_at IS NOT NULL AS deleted
-            FROM pages
-            WHERE workspace_id = %s AND COALESCE(deleted_at, updated_at) >= %s
-            ORDER BY changed_at, slug
+            SELECT * FROM (
+                SELECT id, slug, title, COALESCE(deleted_at, updated_at) AS changed_at,
+                       deleted_at IS NOT NULL AS deleted
+                FROM pages WHERE workspace_id = %s
+            ) changes
+            WHERE (changed_at, id) > (%s, %s)
+            ORDER BY changed_at, id
             LIMIT %s
             """,
-            (workspace_id, since, limit),
+            (workspace_id, changed_at, after, limit),
         ).fetchall()
-        return [
+    cursor = since
+    if rows:
+        last = rows[-1]
+        cursor = last["changed_at"]
+        if len(rows) == limit and cursor < now:
+            cursor = f"{cursor}~{last['id']}"
+    return {
+        "changes": [
             {
                 "slug": r["slug"],
                 "title": r["title"],
@@ -2212,7 +2272,9 @@ def recent_changes(workspace_id: int, since: str = "", limit: int = 100) -> list
                 "action": "deleted" if r["deleted"] else "updated",
             }
             for r in rows
-        ]
+        ],
+        "cursor": cursor,
+    }
 
 
 def pages_to_embed(limit: int = 10) -> list[EmbedTarget]:
@@ -2417,14 +2479,6 @@ def get_workspace_by_id(workspace_id: int) -> Workspace | None:
             (workspace_id,),
         ).fetchone()
         return _to_workspace(row) if row else None
-
-
-def set_page_git_commit(workspace_id: int, slug: str, sha: str) -> None:
-    with connect() as conn:
-        conn.execute(
-            "UPDATE pages SET git_commit = %s WHERE slug = %s AND workspace_id = %s",
-            (sha, slug, workspace_id),
-        )
 
 
 def create_api_token(user_id: int, name: str, token_hash: str, policy: dict | None = None) -> int:

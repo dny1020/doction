@@ -23,6 +23,18 @@ TYPES = {
 }
 RELATIONS = graph_contract.KINDS
 STATES = {"active", "archived", "superseded", "draft"}
+PROPERTIES = {
+    "type",
+    "status",
+    "source",
+    "source_revision",
+    "observed_at",
+    "valid_from",
+    "valid_until",
+    "reviewed_at",
+    "stale_after",
+    "external_id",
+}
 WRITE_TOOLS = {
     "create_page": "create",
     "update_page": "update",
@@ -42,6 +54,16 @@ WRITE_TOOLS = {
     "restore_page": "update",
     "verify_knowledge": "verify",
 }
+
+
+def require_page(ws, action, slug):
+    """`access.require` for a page a caller names. A grant means the page now called that way: a
+    former slug finds the page but brings no permission of its own."""
+    access.require(ws.slug, action, slug)
+    if slug and access.policy.get() is not None:
+        page = db.get_page(slug, int(ws.id))
+        if page is not None and page.slug != slug:
+            access.require(ws.slug, action, page.slug)
 
 
 def authorize_tool(user_id, name, args):
@@ -69,7 +91,11 @@ def authorize_tool(user_id, name, args):
         "get_provenance",
     }
     slug = args.get("slug") if name in WRITE_TOOLS or name in page_reads else None
-    access.require(ws.slug, WRITE_TOOLS.get(name, "read"), slug)
+    action = WRITE_TOOLS.get(name, "read")
+    if name == "create_page":
+        access.require(ws.slug, action, slug)
+    else:
+        require_page(ws, action, slug)
     # Relationships and hierarchy changes cannot disclose or alter an ungranted target.
     for field in ("target", "parent_slug", "new_slug"):
         if args.get(field):
@@ -201,19 +227,7 @@ def set_metadata(user_id, args):
     properties = args.get("properties")
     if not isinstance(properties, dict) or not properties:
         raise ValueError("properties must be a nonempty object")
-    permitted = {
-        "type",
-        "status",
-        "source",
-        "source_revision",
-        "observed_at",
-        "valid_from",
-        "valid_until",
-        "reviewed_at",
-        "stale_after",
-        "external_id",
-    }
-    if properties.keys() - permitted:
+    if properties.keys() - PROPERTIES:
         raise ValueError("Unsupported knowledge property")
     if "type" in properties and properties["type"] not in TYPES:
         raise ValueError("Unsupported knowledge type")
@@ -232,14 +246,17 @@ def set_metadata(user_id, args):
         ):
             raise ValueError("valid_until precedes valid_from")
     content = frontmatter.set_properties(page.content, properties)
-    db.update_page(
+    expected = args.get("expected_revision")
+    saved = db.update_page(
         user_id,
         int(ws.id),
         page.slug,
         page.title,
         content,
-        expected_revision=args.get("expected_revision", page.revision),
+        expected_revision=page.revision if expected is None else expected,
     )
+    if saved is None:
+        raise ValueError(f"Page not found: {page.slug}")
     commit_current(user_id, ws, page.slug)
     return get_object(user_id, args)
 
@@ -249,9 +266,7 @@ def commit_current(user_id, ws, slug):
 
     page = db.get_page(slug, int(ws.id))
     user = db.get_user_by_id(user_id)
-    git_repo.commit_and_record(
-        int(ws.id), ws.slug, page.slug, page.title, page.content, user.email if user else "user"
-    )
+    git_repo.commit_and_record(int(ws.id), ws.slug, page.slug, user.email if user else "user")
 
 
 def relate(user_id, args):
@@ -322,17 +337,19 @@ def eligible_slugs(workspace_id, args, neighborhood=None):
             "ON m.page_id = p.id WHERE p.workspace_id = %s AND p.deleted_at IS NULL",
             (workspace_id,),
         ).fetchall()
-        entity_ids = None
-        if args.get("entity"):
-            entity = db.get_page(args["entity"], workspace_id)
-            if entity is None:
-                return set()
-            related = relations(workspace_id, entity.id)
-            entity_ids = (
-                {entity.id} | {r["source_id"] for r in related} | {r["target_id"] for r in related}
-            )
-            if neighborhood is not None:
-                entity_ids = {p["id"] for p in neighborhood["nodes"]}
+    # Outside the block above: asking for a second connection while holding one deadlocks the
+    # pool as soon as enough calls run at once.
+    entity_ids = None
+    if args.get("entity"):
+        entity = db.get_page(args["entity"], workspace_id)
+        if entity is None:
+            return set()
+        related = relations(workspace_id, entity.id)
+        entity_ids = (
+            {entity.id} | {r["source_id"] for r in related} | {r["target_id"] for r in related}
+        )
+        if neighborhood is not None:
+            entity_ids = {p["id"] for p in neighborhood["nodes"]}
     min_tier = args.get("min_tier")
     if min_tier is not None and min_tier not in trust.TIERS:
         raise ValueError(f"min_tier must be one of {', '.join(trust.TIERS)}")

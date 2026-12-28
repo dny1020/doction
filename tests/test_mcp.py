@@ -46,8 +46,9 @@ def test_initialize_teaches_linking(client):
 
 
 def test_initialize_unknown_protocol_falls_back(client):
+    # The specification asks for the latest one the server speaks.
     r = _rpc(client, "initialize", {"protocolVersion": "1999-01-01"})
-    assert r.json()["result"]["protocolVersion"] == "2025-03-26"
+    assert r.json()["result"]["protocolVersion"] == "2025-11-25"
 
 
 def test_notification_returns_202(client):
