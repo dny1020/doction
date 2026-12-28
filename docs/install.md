@@ -128,7 +128,7 @@ uv run uvicorn app.main:app --reload
 
 The frontend build step is not optional. `app/static/app/` is gitignored — the Docker
 build produces it — so from a fresh clone the `/app` route serves nothing until you run
-`npm run build` (or `make build-web`).
+`npm run build`.
 
 ## Verifying the install
 

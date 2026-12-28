@@ -315,7 +315,7 @@ The bundle is built, not served from source. `app/static/app/` is gitignored and
 by the Docker build.
 
 ```bash
-make build-web      # or: cd frontend && npm run build
+cd frontend && npm run build
 ```
 
 **This includes `app/static/style.css`.** It is linked with a content hash that only

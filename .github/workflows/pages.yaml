@@ -10,7 +10,6 @@ on:
       - "scripts/build_docs.py"
       - "scripts/docs_hooks.py"
       - "app/static/vendor/fonts/**"
-      - "CONTRIBUTING.md"
       - "SECURITY.md"
       - ".github/workflows/pages.yaml"
   workflow_dispatch:
@@ -41,7 +40,7 @@ jobs:
           python-version: "3.14"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
-      # Same strict build as `make docs`, so a broken link fails here too.
+      # Same strict build as CI, so a broken link fails here too.
       - name: Construir el sitio
         run: uv run --group docs python -m scripts.build_docs
 
