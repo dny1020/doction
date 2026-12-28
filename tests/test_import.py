@@ -106,6 +106,7 @@ def test_pdf_escaneado_con_ocr_junta_el_texto_de_las_paginas(client, monkeypatch
 
     monkeypatch.setattr(importer.subprocess, "run", pdftoppm_falso)
     monkeypatch.setattr(importer.ocr, "extract_text", lambda ruta: f"texto de {ruta.name}")
+    monkeypatch.setattr(importer, "_paginas_pdf", lambda datos: ["", ""])
     r = _importar(client, _pdf("x"))
     assert r.status_code == 200
     assert r.json()["markdown"] == "texto de p-1.png\n\ntexto de p-2.png"
@@ -113,6 +114,58 @@ def test_pdf_escaneado_con_ocr_junta_el_texto_de_las_paginas(client, monkeypatch
 
 def _necesita_ocr(*args, **kwargs):
     raise importer.anydoc.NeedsOcrError("needs ocr")
+
+
+def _con_paginas(monkeypatch, markdown: str, paginas: list[str]):
+    """anydoc devuelve `markdown` y pdftotext las `paginas`, sin ejecutar ninguno."""
+    monkeypatch.setattr(importer.anydoc, "to_markdown_bytes", lambda *a, **k: markdown)
+    monkeypatch.setattr(importer, "_paginas_pdf", lambda datos: paginas)
+    return importer.convertir(b"%PDF-1.4")
+
+
+def test_quita_pies_numerados_y_cabeceras_iguales(monkeypatch):
+    paginas = [f"ACME S.A.\ntexto {n * 7}\nhttps://acme.test {n}/4\n" for n in range(1, 5)]
+    markdown = "\n\n".join(
+        f"ACME S.A.\n\ntexto {n * 7}\n\n[https://acme.test](https://acme.test) {n}/4"
+        for n in range(1, 5)
+    )
+    texto, _, avisos = _con_paginas(monkeypatch, markdown, paginas)
+    assert texto == "texto 7\n\ntexto 14\n\ntexto 21\n\ntexto 28\n"
+    assert [a["code"] for a in avisos] == ["repeated_lines_removed"]
+    assert avisos[0]["detail"] == "ACME S.A. · [https://acme.test] 1/4"
+
+
+def test_conserva_lo_que_solo_parece_un_pie(monkeypatch):
+    # El número no avanza con la página; el título y la cabecera de tabla están protegidos.
+    paginas = [f"Informe\nEjercicio {n}\nPuerto Uso\n" for n in (1, 1, 2, 5, 9)]
+    markdown = "# Informe\n\nEjercicio 1\n\nEjercicio 2\n\n|Puerto|Uso|\n|---|---|\n|5060|SIP|\n"
+    assert _con_paginas(monkeypatch, markdown, paginas) == (markdown, "anydoc", [])
+
+
+def test_un_pdf_de_dos_paginas_no_se_toca(monkeypatch):
+    markdown = "Pie 1\n\nPie 2"
+    assert _con_paginas(monkeypatch, markdown, ["Pie 1", "Pie 2"])[0] == markdown
+
+
+def test_sin_pdftotext_se_importa_sin_limpiar(client, monkeypatch):
+    monkeypatch.setattr(importer.shutil, "which", lambda nombre: None)
+    r = _importar(client, _pdf("Hola doction"))
+    assert r.status_code == 200
+    assert r.json()["warnings"] == []
+
+
+def test_un_pdf_solo_de_imagenes_tambien_va_al_ocr(monkeypatch):
+    def solo_imagenes(*args, **kwargs):
+        raise importer.anydoc.UnsupportedError("PDF has no extractable text")
+
+    monkeypatch.setattr(importer.anydoc, "to_markdown_bytes", solo_imagenes)
+    monkeypatch.setattr(importer, "_ocr_pdf", lambda datos: ["uno", "", "dos"])
+    monkeypatch.setattr(importer, "_paginas_pdf", lambda datos: [""] * 62)
+    texto, conversor, avisos = importer.convertir(b"%PDF-1.4")
+    assert (texto, conversor) == ("uno\n\ndos", "anydoc+tesseract")
+    assert avisos == [{"code": "ocr_truncated", "detail": "20/62"}]
+    with pytest.raises(ValueError):
+        importer.convertir(b"otra cosa")
 
 
 def _procedencia(client, slug):

@@ -225,7 +225,17 @@ the name and SHA-256 hash of each file it came from, shown in the reading view, 
 same file again tells you which pages already use it. The file itself is not kept. A script gets
 the same by sending the returned `source_document_id` in `source_documents` when it creates or
 updates the page. A scanned PDF has no text to read, so it needs
-`OCR_UPLOADS=1`, which renders up to 20 pages and runs `tesseract` on them.
+`OCR_UPLOADS=1`, which renders up to 20 pages and runs `tesseract` on them; a longer document
+says so when it is imported, and the rest has to be split into another file.
+
+Headers and footers that repeat on at least half of a PDF's pages (and on three or more) are
+taken out, page numbers included, and the editor shows which lines went. Headings and table
+headers are never removed, so an occasional footer may survive, and in a scanned PDF most do:
+OCR reads the same footer differently on each page. Text in columns, tables with
+merged cells and nested lists can come out scrambled, because a PDF stores positions and not
+structure. For those, save the page and ask an agent connected over [MCP](mcp.md) to rebuild it
+against the original file: "reorganise `[[page]]` from this PDF, without adding or dropping
+facts". The page history keeps the version you started from.
 
 **Export.** The reader's menu has *Export PDF* and *Download .md*. The PDF is the browser's own
 print dialog with a print stylesheet (light theme, no sidebar, A4), so there is no server-side

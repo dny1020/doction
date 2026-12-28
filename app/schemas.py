@@ -561,6 +561,8 @@ class ImportedDocument(_Out):
     # Sent back when saving, so the page remembers the file it came from.
     source_document_id: int
     existing_pages: list[PageRef]
+    # `repeated_lines_removed` (the headers and footers taken out) and `ocr_truncated`.
+    warnings: list[Notice]
 
 
 # ── MCP ──────────────────────────────────────────────────────────────────────

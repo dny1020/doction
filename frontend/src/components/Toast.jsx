@@ -7,7 +7,8 @@ import { createContext, useCallback, useContext, useRef, useState } from 'react'
 const ToastContext = createContext(() => {})
 
 const SHOW_MS = 4000 // visible
-const ACTION_MS = 10000 // visible when there is something to press
+const ACTION_MS = 10000 // visible when there is something to press or a lot to read
+const LONG_TEXT = 80
 const FADE_MS = 300 // exit transition before it leaves the DOM
 
 export function ToastProvider({ children }) {
@@ -15,7 +16,7 @@ export function ToastProvider({ children }) {
   const nextId = useRef(1)
 
   const toast = useCallback((text, tone = 'ok', action = null) => {
-    const visible = action ? ACTION_MS : SHOW_MS
+    const visible = action || text.length > LONG_TEXT ? ACTION_MS : SHOW_MS
     const id = nextId.current++
     setToasts((list) => [...list, { id, text, tone, action, show: false }])
     // `.show` lands a tick later so the CSS transition fires.

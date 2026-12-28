@@ -1492,7 +1492,7 @@ async def import_document(request: Request, file: UploadFile = File(...)):
         raise HTTPException(status_code=413, detail="File too large (max 20 MB)")
     nombre = Path(file.filename or "").name
     try:
-        markdown, conversor = await asyncio.to_thread(importer.convertir, datos, nombre)
+        markdown, conversor, avisos = await asyncio.to_thread(importer.convertir, datos, nombre)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     sha256 = hashlib.sha256(datos).hexdigest()
@@ -1500,6 +1500,7 @@ async def import_document(request: Request, file: UploadFile = File(...)):
         "title": Path(nombre).stem,
         "markdown": markdown,
         "existing_pages": db.pages_from_document(wid, sha256),
+        "warnings": avisos,
         "source_document_id": db.add_source_document(
             wid,
             uid,

@@ -361,7 +361,9 @@ export default function Editor({ mode }) {
         insertAtCursor(data.markdown)
         setSourceDocuments((prev) => [...prev, data.source_document_id])
         const repeated = data.existing_pages.map((page) => page.title).join(', ')
-        toast(repeated ? t('import_repeated') + ' ' + repeated : t('import_done'))
+        const notices = data.warnings.map((w) => t('import_' + w.code) + ' ' + w.detail)
+        if (repeated) notices.unshift(t('import_repeated') + ' ' + repeated)
+        toast([t('import_done'), ...notices].join(' '))
       } else {
         toast((data && data.detail) || t('import_failed'), 'error')
       }

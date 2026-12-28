@@ -190,8 +190,10 @@ list is read-only, so inspecting it never triggers a retry.
 **uploads** takes an image pasted into the editor and serves it back through an authenticated
 route, so an image in a private workspace does not become a public URL. `/api/import` converts
 a PDF, docx, odt, rtf, epub, pptx, xlsx or csv (up to 20 MB) to markdown and returns
-`{title, markdown}`; it saves nothing, so the editor shows the result for review. A scanned PDF
-needs `OCR_UPLOADS=1`.
+`{title, markdown, warnings}`; it saves nothing, so the editor shows the result for review. Each
+warning is a `{code, detail}`: `repeated_lines_removed` names the page headers and footers taken
+out of a PDF, and `ocr_truncated` says how many pages were read. A scanned PDF needs
+`OCR_UPLOADS=1`.
 
 **mcp** is the whole Model Context Protocol server, 54 tools behind one JSON-RPC endpoint. See
 [agents and MCP](mcp.md).
