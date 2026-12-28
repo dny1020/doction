@@ -1,10 +1,12 @@
 # Links and the graph
 
-A wikilink is how one page points at another. Two forms:
+A wikilink is how one page points at another. Its forms:
 
 ```markdown
 [[sip-trunk-runbook]]                    the slug, shown as-is
 [[sip-trunk-runbook|the runbook]]        the slug, shown as "the runbook"
+[[sip-trunk-runbook#Rollback]]           the page, opened at its "Rollback" heading
+[[#Rollback]]                            a heading of the page it is written in
 ```
 
 Links are parsed on every save into a table of edges, which is what backlinks, the graph and the
@@ -26,6 +28,11 @@ Two links that reduce to the same slug are one edge. `[[SIP Trunk Runbook]]` and
 A target is also looked up among the aliases a rename leaves behind, so a link written against a
 page's old slug keeps resolving after the page is renamed. Verified: a page renamed from
 `links-demo` is still reached by `[[links-demo]]`.
+
+A section is not part of the target: `[[sip-trunk-runbook#Rollback]]` is an edge to the page, and
+`[[#Rollback]]` is no edge at all. The heading is matched without accents, case or punctuation,
+and a heading that does not exist opens the page at the top. A `#` next to a space opens no
+section, so `[[C# notes]]` is a title.
 
 Two limits, both measured:
 

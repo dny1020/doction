@@ -77,10 +77,14 @@ def test_wikilinks_become_links_except_in_code_or_without_a_page(client, jwt):
     _crear(client, "Destino")
     codigo = "```\n[[destino]]\n```\n~~~\n[[destino]]\n~~~\n`[[destino]]`\n"
     tabla = "| a |\n|---|\n| [[destino\\|ir]] |\n"
-    _crear(client, "Origen", f"[[Destino]] y [[no existe]]\n{codigo}{tabla}")
+    _crear(
+        client,
+        "Origen",
+        f"[[Destino]], [[destino#Cómo volver|vuelve]] y [[no existe]]\n{codigo}{tabla}",
+    )
     archivos = _bundle(client)
     _, cuerpo = _leer(archivos, "origen.md")
-    esperado = f"[Destino](destino.md) y [[no existe]]\n{codigo}"
+    esperado = f"[Destino](destino.md), [vuelve](destino.md#como-volver) y [[no existe]]\n{codigo}"
     assert cuerpo == esperado + "| a |\n|---|\n| [ir](destino.md) |\n"
     assert {"page": "origen.md", "target": "no existe"} in _informe(archivos)["links_without_page"]
 

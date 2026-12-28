@@ -1470,6 +1470,8 @@ html:not(.sidebar-collapsed) .app-bar > .sidebar-toggle { display: none; }
   color: var(--ink);
   overflow-wrap: break-word;
 }
+/* A section opened from a link stops below the sticky bar, not under it. */
+.prose :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: calc(var(--topbar-height) + var(--space-4)); }
 .prose h1, .prose h2, .prose h3 {
   position: relative;
   font-weight: 600;

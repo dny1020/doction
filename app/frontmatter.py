@@ -10,7 +10,7 @@ import re
 import yaml
 
 # Stored next to each page's extracted metadata; bumping it re-reads every page on boot.
-PARSER_ID = "yaml-v1"
+PARSER_ID = "yaml-v1+sections"
 MAX_YAML_CHARS = 64 * 1024
 
 _BLOCK_RE = re.compile(r"^---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n)?", re.DOTALL)

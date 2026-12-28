@@ -55,12 +55,23 @@ def extract_tags(content: str) -> list[str]:
     return out
 
 
+# Neither side may touch the `#` with a space: "C# notes" and "Issue #12" are whole titles.
+_SECTION_RE = re.compile(r"(?<!\s)#(?=\S)")
+
+
+def split_section(target: str) -> tuple[str, str]:
+    """(page, section) of a wikilink target: `page#Section`, or `#Section` in the same page."""
+    target = target.strip().rstrip("\\")  # `[[page\\|label]]` is how a table escapes the bar
+    parts = _SECTION_RE.split(target, maxsplit=1)
+    return (parts[0], parts[1]) if len(parts) == 2 else (target, "")
+
+
 def extract_links(content: str) -> list[str]:
-    """Raw `[[target]]` / `[[target|label]]` targets, ignoring code."""
+    """Pages named by `[[target]]`, `[[target|label]]` and `[[target#section]]`, ignoring code."""
     seen: set[str] = set()
     out: list[str] = []
     for m in WIKILINK_RE.finditer(strip_code(content)):
-        target = m.group(1).strip()
+        target, _ = split_section(m.group(1))
         if target and target not in seen:
             seen.add(target)
             out.append(target)
@@ -132,7 +143,7 @@ def mention_context(content: str, target: str, *, width: int = 160) -> tuple[str
     """
     text = strip_code(content)
     for m in WIKILINK_RE.finditer(text):
-        if m.group(1).strip() != target:
+        if split_section(m.group(1))[0] != target:
             continue
         inner = m.group(0)[2:-2]
         bar = inner.find("|")

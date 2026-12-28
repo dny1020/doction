@@ -5,7 +5,7 @@ page leaving holes, a cycle, a self-link. Renames and forward references live in
 test_tree_v2.
 """
 
-from app import graph, meta
+from app import db, graph, meta
 
 
 def _token(client, email="kg@example.com", password="password123") -> str:
@@ -58,6 +58,12 @@ def test_target_is_trimmed_and_label_discarded():
     assert meta.extract_links("[[  espacios  |  etiqueta  ]]") == ["espacios"]
 
 
+def test_a_section_is_not_part_of_the_target():
+    content = "[[agente#Interrupciones|x]] [[agente]] [[#Notas]] [[C# notes]] [[Issue #12]] [[C#]]"
+    assert meta.extract_links(content) == ["agente", "C# notes", "Issue #12", "C#"]
+    assert meta.split_section("a#Cómo volver\\") == ("a", "Cómo volver")
+
+
 # ── edges ────────────────────────────────────────────────────────────────────
 
 
@@ -74,6 +80,26 @@ def test_saving_replaces_edges_instead_of_accumulating(client):
     )
     assert _backlinks(client, token, "a") == []
     assert _backlinks(client, token, "b") == ["origen"]
+
+
+def test_a_link_to_a_section_is_an_edge_to_its_page(client):
+    token = _token(client)
+    _create(client, token, title="Agente", content="## Notas\n\nver [[agente#Notas]]")
+    _create(client, token, title="Origen", content="ver [[agente#Notas|las notas]] aquí")
+    # The page that cites its own section is not listed as a page that references it.
+    assert _backlinks(client, token, "agente") == ["origen"]
+    assert client.get("/api/insights", headers=_h(token)).json()["broken_links"] == []
+
+
+def test_boot_heals_section_links_stored_as_broken(client):
+    token = _token(client)
+    _create(client, token, title="Agente", content="## Notas")
+    _create(client, token, title="Origen", content="ver [[agente#Notas]]")
+    with db.connect() as conn:
+        conn.execute("UPDATE page_meta SET parser = 'yaml-v1'")
+        conn.execute("UPDATE page_links SET dst_slug = 'agente-notas', dst_page_id = NULL")
+    db.init_db()
+    assert _backlinks(client, token, "agente") == ["origen"]
 
 
 def test_deleting_a_page_drops_its_outgoing_edges(client):

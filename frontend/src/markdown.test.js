@@ -182,6 +182,14 @@ describe('wikilinks', () => {
     expect(html).toContain('[[failover]]')
   })
 
+  it('[[página#sección]] abre la página en esa sección', () => {
+    const html = renderMarkdown('ver [[failover#Cómo volver|volver]] y [[#Notas]]', env)
+    expect(html).toContain('href="/app/w/telco/p/failover#como-volver"')
+    expect(html).toContain('href="#notas"')
+    expect(html).not.toContain('wikilink--missing')
+    expect(renderMarkdown('[[nueva#Uno]]', env)).toContain('href="/app/w/telco/new?title=nueva"')
+  })
+
   // ── Injection ──────────────────────────────────────────────────────────────
 
   it('un destino con esquema ejecutable acaba como ruta relativa, no como esquema', () => {

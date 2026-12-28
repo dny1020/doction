@@ -563,15 +563,23 @@ def _index_frontmatter(conn, page_id: int, content: str) -> None:
         conn.cursor().executemany("INSERT INTO page_tags (page_id, tag) VALUES (%s, %s)", tags)
 
 
+_SECTION_LINK_RE = re.compile(r"\[\[[^\]|\[]{0,200}#")
+
+
 def _reindex_stale_frontmatter(conn) -> None:
-    """Re-read pages indexed by another parser. Content, links and vectors stay as they are."""
+    """Re-read pages indexed by another parser. Content and vectors stay as they are, and so
+    do links, except on pages with a `[[page#section]]`: they were stored as a broken slug."""
     rows = conn.execute(
-        "SELECT p.id, p.content FROM pages p LEFT JOIN page_meta m ON m.page_id = p.id "
+        "SELECT p.id, p.workspace_id, p.content "
+        "FROM pages p LEFT JOIN page_meta m ON m.page_id = p.id "
         "WHERE m.parser IS DISTINCT FROM %s",
         (frontmatter.PARSER_ID,),
     ).fetchall()
     for row in rows:
-        _index_frontmatter(conn, int(row["id"]), row["content"])
+        if _SECTION_LINK_RE.search(row["content"]):
+            _index_page_meta(conn, int(row["id"]), int(row["workspace_id"]), row["content"])
+        else:
+            _index_frontmatter(conn, int(row["id"]), row["content"])
     if rows:
         logger.info("metadata re-read on %d pages: parser changed", len(rows))
 
@@ -2005,6 +2013,7 @@ def backlinks(workspace_id: int, slug: str) -> list[PageRef]:
             LEFT JOIN pages dst ON dst.id = l.dst_page_id
             WHERE l.workspace_id = %s AND p.deleted_at IS NULL
               AND (dst.slug = %s OR (l.dst_page_id IS NULL AND l.dst_slug = %s))
+              AND l.dst_page_id IS DISTINCT FROM p.id
             ORDER BY p.title
             """,
             (workspace_id, slug, slug),
@@ -2026,6 +2035,7 @@ def mentions(workspace_id: int, slug: str) -> list[Mention]:
             LEFT JOIN pages dst ON dst.id = l.dst_page_id
             WHERE l.workspace_id = %s AND p.deleted_at IS NULL
               AND (dst.slug = %s OR (l.dst_page_id IS NULL AND l.dst_slug = %s))
+              AND l.dst_page_id IS DISTINCT FROM p.id
             ORDER BY p.title
             """,
             (workspace_id, slug, slug),

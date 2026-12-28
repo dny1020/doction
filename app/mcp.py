@@ -23,7 +23,8 @@ SERVER_INFO = {"name": "doction", "version": VERSION}
 # connect without being told in every prompt. The graph is built from wikilinks only.
 INSTRUCTIONS = (
     "doction is a markdown wiki. Ordinary page references use wikilinks: write [[slug]] or "
-    "[[slug|label]] in the markdown to link to another page in the same workspace. "
+    "[[slug|label]] in the markdown to link to another page in the same workspace, and "
+    "[[slug#Heading]] to link to one of its sections. "
     "Nesting a page under a parent does not link them, so a parent page should link its "
     "subpages and related pages should link each other. A link to a slug that does not "
     "exist yet is kept as a page still to be written. After writing, `suggest_links` "

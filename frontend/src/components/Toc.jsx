@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router'
+import { headingId } from '../anchors.js'
 import { useI18n } from '../i18n.jsx'
 
 // "On this page", from the painted h1–h3. Only the last visible heading in the top band is
 // active, so two are never active at once.
 export default function Toc({ proseRef, wrapRef, content }) {
   const { t } = useI18n()
+  const location = useLocation()
   const [items, setItems] = useState([])
   const [activeId, setActiveId] = useState(null)
 
@@ -12,6 +15,14 @@ export default function Toc({ proseRef, wrapRef, content }) {
     const prose = proseRef.current
     const wrap = wrapRef.current
     if (!prose || !wrap) return undefined
+
+    // Every heading gets its id, listed below or not: `[[page#Section]]` may point at any.
+    const used = {}
+    prose.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((h) => {
+      const base = headingId(h.textContent)
+      used[base] = (used[base] ?? -1) + 1
+      h.id = used[base] ? base + '-' + used[base] : base
+    })
 
     const heads = Array.from(prose.querySelectorAll('h1, h2, h3'))
     if (heads.length < 2) {
@@ -21,24 +32,11 @@ export default function Toc({ proseRef, wrapRef, content }) {
       return undefined
     }
 
-    const used = {}
-    const built = heads.map((h) => {
-      const base =
-        h.textContent
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-+|-+$/g, '') || 'heading'
-      let id = base
-      if (id in used) {
-        used[id]++
-        id = base + '-' + used[id]
-      } else {
-        used[id] = 0
-      }
-      h.id = id
-      return { id, text: h.textContent, level: h.tagName.toLowerCase() }
-    })
+    const built = heads.map((h) => ({
+      id: h.id,
+      text: h.textContent,
+      level: h.tagName.toLowerCase(),
+    }))
     setItems(built)
     setActiveId(built[0].id)
     wrap.classList.add('has-toc')
@@ -65,6 +63,16 @@ export default function Toc({ proseRef, wrapRef, content }) {
       wrap.classList.remove('has-toc')
     }
   }, [content, proseRef, wrapRef])
+
+  // The browser looks for the fragment before the page has loaded, so it is followed here.
+  useEffect(() => {
+    if (!location.hash) return
+    const id = decodeURIComponent(location.hash.slice(1))
+    const heads = proseRef.current?.querySelectorAll('h1, h2, h3, h4, h5, h6') || []
+    Array.from(heads)
+      .find((h) => h.id === id)
+      ?.scrollIntoView()
+  }, [content, location, proseRef])
 
   if (items.length === 0) return null
 

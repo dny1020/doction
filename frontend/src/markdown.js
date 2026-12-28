@@ -1,6 +1,7 @@
 import MarkdownIt from 'markdown-it'
 import taskLists from 'markdown-it-task-lists'
 import DOMPurify from 'dompurify'
+import { headingId, splitSection } from './anchors.js'
 import { APP_BASE } from './config.js'
 import { newPageWithTitlePath, pagePath } from './routes.js'
 
@@ -141,7 +142,7 @@ function mathPlugin(instance) {
 md.use(mathPlugin)
 
 // ── Wikilinks ────────────────────────────────────────────────────────────────
-// `[[target]]` and `[[target|label]]` become anchors. Emitted as tokens, never an HTML
+// `[[target]]`, `[[target|label]]` and `[[target#section]]` become anchors. Emitted as tokens, never an HTML
 // string, so markdown-it escapes the target (splicing it into <a href> is stored XSS). The
 // href is a route prefix plus one encoded segment, so `javascript:` stays a relative path.
 function wikilinkPlugin(instance) {
@@ -171,16 +172,18 @@ function wikilinkPlugin(instance) {
       // `slugs` may be absent while the tree loads; claiming a page is missing when it
       // exists is worse than not marking it at all.
       const slugs = state.env.slugs
-      const missing = slugs ? !slugs.has(target) : false
+      const { page, section } = splitSection(target)
+      const missing = slugs && page ? !slugs.has(page) : false
+      const fragment = section ? '#' + encodeURIComponent(headingId(section)) : ''
       // APP_BASE goes in front: routes.js returns the path <Link> expects, and the
       // router adds the basename to that. This is a real <a href> inside the document,
       // so without the prefix the browser asks the backend, which does not serve it.
-      const href = missing
-        ? newPageWithTitlePath(ws, target)
-        : pagePath(ws, encodeURIComponent(target))
+      let href = fragment // `[[#section]]` stays on this page
+      if (missing) href = APP_BASE + newPageWithTitlePath(ws, page)
+      else if (page) href = APP_BASE + pagePath(ws, encodeURIComponent(page)) + fragment
       const open = state.push('link_open', 'a', 1)
       open.attrs = [
-        ['href', APP_BASE + href],
+        ['href', href],
         ['class', missing ? 'wikilink wikilink--missing' : 'wikilink'],
       ]
       const text = state.push('text', '', 0)

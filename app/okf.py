@@ -191,9 +191,10 @@ def _convert_links(body: str, path: str, targets: dict[str, str]) -> tuple[str, 
     position = 0
     for match in meta.WIKILINK_RE.finditer(_mask_code(body)):
         target = match.group(1).strip()
-        if not target:
+        page, section = meta.split_section(target)
+        if not page:
             continue
-        destination = targets.get(db.slugify(target))
+        destination = targets.get(db.slugify(page))
         if destination is None:
             broken.append(target)
             continue
@@ -201,7 +202,8 @@ def _convert_links(body: str, path: str, targets: dict[str, str]) -> tuple[str, 
         _, _, label = inner.partition("|")
         label = label.strip() or target.rstrip("\\")
         link = posixpath.relpath(destination, folder or ".")
-        result.append(body[position : match.start()] + f"[{label}]({quote(link)})")
+        anchor = f"#{db.slugify(section)}" if section else ""
+        result.append(body[position : match.start()] + f"[{label}]({quote(link)}{anchor})")
         position = match.end()
     result.append(body[position:])
     return "".join(result), broken
