@@ -442,6 +442,23 @@ def stale_pages(workspace_id: int, *, k: int = 10) -> list[dict]:
     return out[:k]
 
 
+def page_warnings(workspace_id: int, slug: str) -> list[dict]:
+    """What to fix in a page just written, as {code, detail}: readability and its links.
+
+    Advice, never a refusal: a link to a page still to be written is legitimate.
+    """
+    page = db.get_page(slug, workspace_id)
+    if page is None:
+        return []
+    warnings = meta.readability_warnings(page.content)
+    unresolved = db.unresolved_links(int(page.id or 0))
+    if unresolved:
+        warnings.append({"code": "unresolved_links", "detail": ", ".join(unresolved)})
+    if not db.page_outgoing_links(int(page.id or 0)) and not db.backlinks(workspace_id, slug):
+        warnings.append({"code": "unlinked_page", "detail": slug})
+    return warnings
+
+
 def workspace_insights(workspace_id: int) -> dict:
     """Workspace health: wikilink graph structure, plus duplicates and topic clusters."""
     insights = graph.link_insights(workspace_id)
@@ -450,6 +467,11 @@ def workspace_insights(workspace_id: int) -> dict:
         {"slug": p.slug, "title": p.title}
         for p in db.workspace_pages(workspace_id)
         if not frontmatter.is_valid(p.content)
+    ]
+    insights["readability"] = [
+        {"slug": p.slug, "title": p.title, "warnings": warnings}
+        for p in db.workspace_pages(workspace_id)
+        if (warnings := meta.readability_warnings(p.content))
     ]
     insights["duplicates"] = find_duplicates(workspace_id)
     if embeddings.semantic_enabled():

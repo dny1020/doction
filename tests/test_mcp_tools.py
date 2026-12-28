@@ -620,3 +620,30 @@ def test_backlinks_and_traversal_agree_at_one_hop(client):
     # `both` counts as incoming: they cite each other, so it is still a backlink.
     incoming = {n["slug"] for n in out["neighbors"] if n["via"] in ("incoming", "both")}
     assert back == incoming
+
+
+# ── Warnings on write ────────────────────────────────────────────────────────
+
+
+def test_writes_report_what_to_fix_and_still_save(client):
+    token = get_token(client)
+
+    def write(tool: str, args: dict) -> dict:
+        result = tool_data(mcp_call(client, token, tool, args))
+        return {w["code"]: w["detail"] for w in result["warnings"]}
+
+    assert write("create_page", {"title": "Sola", "content": "texto"}) == {"unlinked_page": "sola"}
+    content = "# Uno\n\n### Tres\n\nvoy a [[no-escrita]] y a [[sola]]"
+    assert write("update_page", {"slug": "sola", "content": content}) == {
+        "heading_level_skipped": "### Tres",
+        "unresolved_links": "no-escrita",
+    }
+    raw = tool_data(mcp_call(client, token, "read_page_raw", {"slug": "sola"}))
+    assert "[[no-escrita]]" in str(raw)
+
+    assert write("create_page", {"title": "No escrita", "content": "vuelvo a [[sola]]"}) == {}
+    section = {"slug": "no-escrita", "heading": "Notas", "body": "```\nsin cerrar"}
+    assert write("upsert_page_section", section) == {"unclosed_code_block": "```"}
+
+    report = tool_data(mcp_call(client, token, "workspace_insights", {}))
+    assert {p["slug"] for p in report["readability"]} == {"sola", "no-escrita"}

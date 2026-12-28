@@ -274,6 +274,50 @@ def _atomic_blocks(lines: list[str]) -> list[str]:
     return blocks
 
 
+# Set on the 77 pages of a real wiki, where 99 % of the paragraphs are under 930 characters.
+LONG_PAGE_CHARS = 3000
+LONG_PARAGRAPH_CHARS = 1200
+# Lists, tables, quotes, HTML, images and footnotes; `**bold` opens a normal paragraph.
+_NOT_PROSE_RE = re.compile(r"[-*+] |\d{1,9}[.)] |[|><]|!\[|\[\^")
+
+
+def readability_warnings(content: str) -> list[dict]:
+    """What makes a page hard to read for a person, as {code, detail}. Pure rules, no opinion
+    on the writing itself; empty when there is nothing to say."""
+    _, body = parse_frontmatter(content or "")
+    warnings = []
+    levels: list[int] = []
+    jump = None
+    for block in _atomic_blocks(body.split("\n")):
+        lines = block.split("\n")
+        fence = next((f for f in _FENCES if block.startswith(f)), None)
+        if fence is not None:
+            if len(lines) == 1 or not lines[-1].strip().startswith(fence):
+                warnings.append({"code": "unclosed_code_block", "detail": lines[0][:80]})
+            continue
+        prose: list[str] = []
+        in_paragraph = True
+        for line in lines:
+            level = _heading_level(line.strip())
+            if not level:
+                # A list may follow its introduction with no blank line in between.
+                in_paragraph = in_paragraph and not _NOT_PROSE_RE.match(line.strip())
+                if in_paragraph:
+                    prose.append(line.strip())
+                continue
+            if levels and level > levels[-1] + 1 and jump is None:
+                jump = line.strip()[:80]
+            levels.append(level)
+        text = " ".join(prose)
+        if len(text) > LONG_PARAGRAPH_CHARS:
+            warnings.append({"code": "long_paragraph", "detail": text[:80]})
+    if jump is not None:
+        warnings.append({"code": "heading_level_skipped", "detail": jump})
+    if not levels and len(body) > LONG_PAGE_CHARS:
+        warnings.append({"code": "long_page_without_headings", "detail": f"{len(body)}"})
+    return warnings
+
+
 def _pack(blocks: list[str], max_chars: int) -> list[str]:
     """Pack blocks up to the ceiling; a block that does not fit goes alone and overflows."""
     chunks: list[str] = []

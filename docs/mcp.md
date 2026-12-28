@@ -77,6 +77,18 @@ read a document exactly as stored, write back what it learned.
 `upsert_page_section` is the one to reach for when appending to a runbook. Rewriting a
 whole page to add a paragraph produces a diff nobody can review.
 
+`create_page`, `update_page` and `upsert_page_section` answer with `warnings`, a list of
+`{code, detail}`. The page is always saved; they say what to fix next:
+
+| Code | Meaning |
+| --- | --- |
+| `long_paragraph` | a paragraph of more than 1,200 characters |
+| `long_page_without_headings` | more than 3,000 characters and no heading |
+| `heading_level_skipped` | a heading more than one level below the previous one |
+| `unclosed_code_block` | a code fence that never closes |
+| `unresolved_links` | wikilinks to pages that do not exist (yet) |
+| `unlinked_page` | nothing links to the page and it links to nothing |
+
 ## Choosing between the search tools
 
 Three tools return "relevant pages" and they are not interchangeable.
@@ -145,7 +157,7 @@ wikilink is information, and it is how you find the page someone meant to write.
 | `suggest_tags` | candidate tags via TF-IDF |
 | `suggest_type` | candidate page types from clues in title, headings and body, with the clues (rules, not a trained model) |
 | `summarize_page` | extractive TextRank summary (no LLM) |
-| `workspace_insights` | PageRank, orphans, hubs, broken links, duplicates, topic clusters |
+| `workspace_insights` | PageRank, orphans, hubs, broken links, hard-to-read pages, duplicates, topic clusters |
 
 ## Notes for writing an agent against this
 

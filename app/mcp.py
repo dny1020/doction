@@ -31,6 +31,8 @@ INSTRUCTIONS = (
     "inline #tags or a frontmatter `tags:` list. Pages are read by people: write natural "
     "prose in full sentences, in the language the page already uses, with no telegraphic "
     "notes and no internal IDs standing in for explanations. "
+    "Writes return `warnings` (hard to read, unresolved or missing links): fix them before "
+    "finishing, unless a link names a page you mean to write later. "
     "For shared agent memory, use query_knowledge_context across workspaces, "
     "read_page_sections for long pages, and get_knowledge_object for typed relations. "
     "Use stable idempotency_key values on creation and expected_revision on full-page updates. "
@@ -158,7 +160,11 @@ def _tool_create_page(user_id: int, args: dict) -> dict:
     page = db.get_page(slug, int(ws.id))
     final_title = page.title if page else title
     _git_commit(user_id, ws, slug, final_title, content)
-    return {"slug": slug, "title": final_title}
+    return {
+        "slug": slug,
+        "title": final_title,
+        "warnings": suggest.page_warnings(int(ws.id), slug),
+    }
 
 
 def _tool_move_page(user_id: int, args: dict) -> dict:
@@ -212,7 +218,12 @@ def _tool_update_page(user_id: int, args: dict) -> dict:
         user_id, int(ws.id), slug, title, content, expected_revision=args.get("expected_revision")
     )
     _git_commit(user_id, ws, slug, title, content)
-    return {"slug": slug, "title": title, "updated": True}
+    return {
+        "slug": slug,
+        "title": title,
+        "updated": True,
+        "warnings": suggest.page_warnings(int(ws.id), slug),
+    }
 
 
 def _tool_get_page_history(user_id: int, args: dict) -> list[dict]:
@@ -420,7 +431,12 @@ def _tool_upsert_page_section(user_id: int, args: dict) -> dict:
     page = db.get_page(slug, int(ws.id))
     if page is not None:
         _git_commit(user_id, ws, slug, page.title, page.content)
-    return {"slug": slug, "heading": heading, "updated": True}
+    return {
+        "slug": slug,
+        "heading": heading,
+        "updated": True,
+        "warnings": suggest.page_warnings(int(ws.id), slug),
+    }
 
 
 def _tool_rag(user_id: int, args: dict) -> dict:

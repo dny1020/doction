@@ -159,3 +159,26 @@ def test_path_link_context_is_the_sentence_around_it():
     assert meta.path_link_context(texto, "o.md") == ("Mira ", "los pedidos", " aquí.")
     assert meta.path_link_context(texto, "nada.md") is None
     assert meta.path_link_context("Ver [`o.md`](o.md)", "o.md") == ("Ver ", "o.md", "")
+
+
+# ── Readability ──────────────────────────────────────────────────────────────
+
+
+def _codes(content: str) -> list[str]:
+    return [w["code"] for w in meta.readability_warnings(content)]
+
+
+def test_a_well_formed_page_has_no_readability_warnings():
+    listing = "**Pendiente**\n" + "- un elemento de la lista\n" * 200
+    table = "|a|b|\n|---|---|\n" + "|1|2|\n" * 500
+    code = "```bash\n# no es un encabezado\n" + "echo hola\n" * 300 + "```"
+    page = f"---\ntype: x\n---\n# Uno\n\nTexto.\n\n## Dos\n\n{listing}\n{table}\n{code}\n\n# Tres"
+    assert _codes(page) == []
+    assert _codes("") == []
+
+
+def test_each_readability_warning():
+    assert _codes("# Uno\n\n**Nota** " + "palabra " * 200) == ["long_paragraph"]
+    assert _codes("# Uno\n\n### Tres\n\ntexto") == ["heading_level_skipped"]
+    assert _codes("texto corto\n\n" * 300) == ["long_page_without_headings"]
+    assert _codes("# Uno\n\n```bash\necho hola\n") == ["unclosed_code_block"]

@@ -2100,6 +2100,22 @@ def page_outgoing_links(page_id: int) -> list[str]:
         return [r["dst_slug"] for r in rows]
 
 
+def unresolved_links(page_id: int) -> list[str]:
+    """Target slugs of a page's wikilinks that no live page answers to."""
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT l.dst_slug
+            FROM page_links l
+            LEFT JOIN pages p ON p.id = l.dst_page_id AND p.deleted_at IS NULL
+            WHERE l.src_page_id = %s AND p.id IS NULL
+            ORDER BY l.dst_slug
+            """,
+            (page_id,),
+        ).fetchall()
+        return [r["dst_slug"] for r in rows]
+
+
 def workspace_links(workspace_id: int) -> list[LinkEdge]:
     """Every wikilink edge in the workspace; the source is live, the target may not exist."""
     with connect() as conn:

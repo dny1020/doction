@@ -30,12 +30,14 @@ export default function Health() {
   const duplicados = datos.duplicates?.pairs || []
   const desfasadas = datos.stale || []
   const ilegibles = datos.invalid_metadata || []
+  const dificiles = datos.readability || []
   const sinHallazgos =
     datos.broken_links.length === 0 &&
     datos.orphans.length === 0 &&
     duplicados.length === 0 &&
     desfasadas.length === 0 &&
-    ilegibles.length === 0
+    ilegibles.length === 0 &&
+    dificiles.length === 0
 
   return (
     <div className="settings">
@@ -123,6 +125,21 @@ export default function Health() {
               <Link className="row-title" to={pagePath(ws, p.slug)}>
                 {p.title}
               </Link>
+            </li>
+          ))}
+        </Seccion>
+      )}
+
+      {dificiles.length > 0 && (
+        <Seccion titulo={t('health_readability')} ayuda={t('health_readability_desc')}>
+          {dificiles.map((p) => (
+            <li className="row" key={p.slug}>
+              <Link className="row-title" to={pagePath(ws, p.slug)}>
+                {p.title}
+              </Link>
+              <span className="meta">
+                {[...new Set(p.warnings.map((w) => t('health_' + w.code)))].join(', ')}
+              </span>
             </li>
           ))}
         </Seccion>

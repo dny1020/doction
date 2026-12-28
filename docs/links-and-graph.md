@@ -125,7 +125,7 @@ and zoom are yours, and **Fit to view** re-frames the graph on demand.
 ### Workspace health
 
 `/w/<workspace>/health` shows what `workspace_insights` finds: central pages, orphans, broken
-links, near-duplicates, and **pages worth reviewing**. A page is listed there when at least
+links, near-duplicates, pages that are [hard to read](mcp.md#the-five-tools-that-cover-most-work), and **pages worth reviewing**. A page is listed there when at least
 `STALE_MIN_NEIGHBOURS` (2) of the pages it links with were saved `STALE_DAYS` (30) or more after
 it. Hubs, pages with more than `STALE_HUB_DEGREE` (8) links, do not count as neighbours, because
 a hub is edited for reasons that say nothing about the pages around it. It is a prompt to look,

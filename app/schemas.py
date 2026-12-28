@@ -413,6 +413,17 @@ class Clusters(_Out):
     groups: list[TopicGroup]
 
 
+class Notice(_Out):
+    """Something worth fixing or knowing: a stable code and the text it refers to."""
+
+    code: str
+    detail: str
+
+
+class ReadabilityPage(PageRef):
+    warnings: list[Notice]
+
+
 class Insights(_Out):
     pages: int
     links: int
@@ -423,6 +434,7 @@ class Insights(_Out):
     broken_links: list[BrokenLink]
     invalid_metadata: list[PageRef]
     stale: list[StalePage]
+    readability: list[ReadabilityPage]
     duplicates: Duplicates
     clusters: Clusters
 
