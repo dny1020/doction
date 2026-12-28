@@ -2236,8 +2236,9 @@ def pages_to_embed(limit: int = 10) -> list[EmbedTarget]:
 
 
 def index_counts(workspace_id: int, model: str, chunker: str) -> tuple[int, int]:
-    """(live pages, pages chunked by the current pipeline).
+    """(live pages with text, pages chunked by the current pipeline).
 
+    A blank page has nothing to embed, so counting it would leave it pending forever.
     Counts rather than content: `pages_to_embed` returns whole markdown to feed the
     worker, not to report how much is left.
     """
@@ -2253,7 +2254,7 @@ def index_counts(workspace_id: int, model: str, chunker: str) -> tuple[int, int]
                     )
                 ) AS indexed
             FROM pages p
-            WHERE p.workspace_id = %s AND p.deleted_at IS NULL
+            WHERE p.workspace_id = %s AND p.deleted_at IS NULL AND p.content ~ '\\S'
             """,
             (model, chunker, workspace_id),
         ).fetchone()

@@ -107,6 +107,23 @@ def test_index_counts_helper(client):
     assert indexed == 0
 
 
+def test_blank_page_is_not_pending(client, monkeypatch):
+    """There is nothing to embed in it, so it would stay pending forever."""
+    monkeypatch.setenv("SEMANTIC_SEARCH", "1")
+    monkeypatch.setenv("EMBED_STUB", "1")
+    from app import embeddings
+
+    embeddings.reset_embedder()
+    _register(client)
+    respuesta = client.post(
+        "/api/pages", json={"slug": "vacia", "title": "Vacía", "content": " \n"}
+    )
+    assert respuesta.status_code == 201, respuesta.text
+
+    embeddings.drain_pending()
+    assert _report(client)["pending_pages"] == 0
+
+
 def test_reports_license_and_source(client):
     """AGPL-3.0 §13 binds the instance, not the repository: a network user has to reach
     the source from the application itself, so /api/system reports it."""
