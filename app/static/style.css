@@ -2887,7 +2887,16 @@ html {
 /* === Print ================================================================ */
 /* "Export as PDF" is the browser's print. Only the document goes to paper: the sheet
    (sidebar, bars, toc, actions) and the paper's own frame stay on screen. */
-@page { size: A4; margin: 18mm 16mm; }
+@page {
+  size: A4;
+  margin: 18mm 16mm;
+  /* An empty box keeps Chrome from printing its own date and title there. */
+  @top-left { content: ""; }
+  @top-center { content: ""; }
+  @top-right { content: ""; }
+  @bottom-left { content: ""; }
+  @bottom-right { content: counter(page) " / " counter(pages); font-size: 8pt; color: #555; }
+}
 @media print {
   .sidebar, .sidebar-overlay, .sidebar-toggle, .sidebar-toggle--show, .app-bar, .toc,
   .palette-foot,
@@ -2897,10 +2906,20 @@ html {
   .page-wrap { display: block !important; }
   .content { box-shadow: none !important; }
   .map-panel { display: none !important; }
-  .page-header, pre, table, figure, img, .mermaid, blockquote { break-inside: avoid; }
+  .knowledge-connections, .page-wrap button, .page-wrap .btn { display: none !important; }
+  .page-header, tr, figure, img, .mermaid, .subpage-card { break-inside: avoid; }
+  p, li, blockquote, pre { orphans: 3; widows: 3; }
   h1, h2, h3, h4 { break-after: avoid; }
-  pre { white-space: pre-wrap; overflow: visible; }
-  .prose table { display: table; overflow: visible; }
+  .prose { font-size: 11pt; line-height: 1.5; }
+  /* The slab's light text on a dark ground would print as pale grey on white. */
+  .prose pre, .prose pre code, .prose pre code * { color: #1a1a1a; font-size: 8.5pt; line-height: 1.45; }
+  .prose pre { white-space: pre-wrap; overflow: visible; background: none; padding: 3mm; }
+  .prose .mermaid, .prose .katex-display { overflow: visible; }
+  /* Paper does not scroll: a wide table wraps, and a long one repeats its header row. */
+  .prose table { display: table; overflow: visible; font-size: 9pt; }
+  .prose thead { display: table-header-group; }
+  .prose th, .prose td { overflow-wrap: break-word; padding: 1.5mm 2.5mm 1.5mm 0; }
+  .prose th code, .prose td code { white-space: normal; overflow-wrap: anywhere; padding: 0; }
   .prose a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; color: #555; word-break: break-all; }
 }
 

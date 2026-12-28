@@ -229,7 +229,8 @@ updates the page. A scanned PDF has no text to read, so it needs
 
 **Export.** The reader's menu has *Export PDF* and *Download .md*. The PDF is the browser's own
 print dialog with a print stylesheet (light theme, no sidebar, A4), so there is no server-side
-renderer and no new dependency.
+renderer and no new dependency. Pages are numbered, a long table repeats its header row on each
+sheet, and the page's connections, reminders and buttons are left out.
 
 **Writing links.** Typing `[[` in the editor opens a list of pages in the workspace; Enter or Tab
 completes the link.
