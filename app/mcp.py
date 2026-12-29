@@ -267,7 +267,7 @@ def _tool_get_page_history(user_id: int, args: dict) -> list[dict]:
     page = db.get_page(slug, int(ws.id))
     if page is None:
         raise ValueError(f"Page not found: {slug}")
-    history = git_repo.get_page_history(ws.slug, page.slug, limit=limit)
+    history = git_repo.get_page_history(ws.slug, page, limit=limit)
     return [dataclasses.asdict(entry) for entry in history]
 
 

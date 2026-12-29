@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import subprocess
+from datetime import datetime
 from functools import wraps
 from pathlib import Path
 
@@ -15,6 +16,8 @@ logger = logging.getLogger(__name__)
 # SHAs come from the URL, so hex only — never something starting with `-` that
 # `git show` would read as an option.
 _SHA_RE = re.compile(r"[0-9a-fA-F]{4,64}")
+_EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+_ALL = 1_000_000
 
 
 def _pages_dir() -> Path:
@@ -125,6 +128,21 @@ def _commit_index(pages: Path, author: str, message: str) -> bool:
     return done.returncode == 0
 
 
+def _remove_leftover(pages: Path, rel_path: str, slug: str, author: str) -> None:
+    subprocess.run(["git", "-C", str(pages), "rm", "-q", "-f", rel_path], capture_output=True)
+    _commit_index(pages, author, f"Remove leftover: {slug}")
+
+
+@_serialized
+def _remove_older_file(ws_slug: str, page: dict, author: str) -> None:
+    """Take away the file that a purged page or a deleted workspace left under this slug."""
+    rel_path = f"{ws_slug}/{page['slug']}.md"
+    if (_pages_dir() / rel_path).exists():
+        last = _log(rel_path, "HEAD", 1)
+        if last and _is_older(last[0], page["created_at"]):
+            _remove_leftover(_pages_dir(), rel_path, page["slug"], author)
+
+
 @_serialized
 def rename_page_file(ws_slug: str, old_slug: str, new_slug: str, author: str) -> None:
     """`git mv` the .md and commit, in a commit of its own that the history can follow.
@@ -137,8 +155,7 @@ def rename_page_file(ws_slug: str, old_slug: str, new_slug: str, author: str) ->
     new_rel = f"{ws_slug}/{new_slug}.md"
     if (pages / new_rel).exists():
         # Left by a purged page: `git mv` refuses to replace it.
-        subprocess.run(["git", "-C", str(pages), "rm", "-q", "-f", new_rel], capture_output=True)
-        _commit_index(pages, author, f"Remove leftover: {new_slug}")
+        _remove_leftover(pages, new_rel, new_slug, author)
 
     moved = subprocess.run(
         ["git", "-C", str(pages), "mv", old_rel, new_rel],
@@ -199,13 +216,14 @@ def commit_and_record(
     with db.connect() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(17321, %s)", (workspace_id,))
         row = conn.execute(
-            "SELECT id, slug, title, content, revision FROM pages "
+            "SELECT id, slug, title, content, revision, created_at FROM pages "
             "WHERE workspace_id = %s AND deleted_at IS NULL AND (slug = %s OR id IN "
             "(SELECT page_id FROM page_aliases WHERE workspace_id = %s AND slug = %s))",
             (workspace_id, page_slug, workspace_id, page_slug),
         ).fetchone()
         if row is None:
             return
+        _remove_older_file(ws_slug, row, author)
         former = _pending_rename(conn, ws_slug, row, renamed_from)
         if former:
             rename_page_file(ws_slug, former, row["slug"], author)
@@ -220,24 +238,39 @@ def commit_and_record(
             )
 
 
-def get_page_history(ws_slug: str, page_slug: str, limit: int = 50) -> list[HistoryEntry]:
-    """The commits of a page, newest first, back through its renames.
+def get_page_history(ws_slug: str, page: Page, limit: int = 50) -> list[HistoryEntry]:
+    """The commits of a page, newest first, back through its renames."""
+    return [entry for _, entry in _own_commits(ws_slug, page, limit)]
+
+
+def _own_commits(ws_slug: str, page: Page, limit: int) -> list[tuple[str, HistoryEntry]]:
+    """(slug the file had, commit) for each commit of the page, newest first.
 
     `git log --follow` guesses renames by similarity and continues into any page that had the
-    same text, so the rename commits written here are followed instead.
+    same text, so the rename commits written here are followed instead. A purged page or a
+    deleted workspace leaves its commits under the same path: they are older than the page.
     """
-    history: list[HistoryEntry] = []
-    name, start = page_slug, "HEAD"
+    commits: list[tuple[str, HistoryEntry]] = []
+    name, start = page.slug, "HEAD"
     while True:
         former = None
-        for entry in _log(f"{ws_slug}/{name}.md", start, limit - len(history)):
-            history.append(entry)
+        for entry in _log(f"{ws_slug}/{name}.md", start, limit - len(commits)):
+            if _is_older(entry, page.created_at) or entry.message == f"Remove leftover: {name}":
+                return commits
+            commits.append((name, entry))
             if entry.message.startswith("Rename: ") and entry.message.endswith(f" -> {name}"):
                 former = entry.message.removeprefix("Rename: ").removesuffix(f" -> {name}")
                 break
         if former is None:
-            return history
-        name, start = former, f"{history[-1].sha}^"
+            return commits
+        name, start = former, f"{commits[-1][1].sha}^"
+
+
+def _is_older(entry: HistoryEntry, created_at: str | None) -> bool:
+    if not created_at:
+        return False
+    committed = datetime.strptime(entry.timestamp, "%Y-%m-%d %H:%M:%S %z")
+    return committed < datetime.fromisoformat(created_at)
 
 
 def _log(rel_path: str, start: str, limit: int) -> list[HistoryEntry]:
@@ -289,65 +322,44 @@ def get_page_at_commit(ws_slug: str, page_slug: str, sha: str) -> str | None:
     return result.stdout
 
 
-def _own_former_slugs(ws_slug: str, page: Page, sha: str) -> list[tuple[str, str]]:
-    """(slug, content at the commit) for each earlier name the file had there.
-
-    An alias may also be a name that belonged to another page, now purged, so it only counts if
-    the text is one of this page's revisions or git recorded the rename.
-    """
-    from app import db
-
-    page_id = int(page.id or 0)
-    formers = db.former_slugs(page_id)
-    found = []
-    for former in formers:
-        content = None if former == page.slug else get_page_at_commit(ws_slug, former, sha)
-        if content is None:
-            continue
-        if db.had_content(page_id, content) or any(
-            _renamed(ws_slug, former, name) for name in (page.slug, *formers)
-        ):
-            found.append((former, content))
-    return found
-
-
-def _renamed(ws_slug: str, old_slug: str, new_slug: str) -> bool:
-    result = subprocess.run(
-        ["git", "-C", str(_pages_dir()), "log", "--format=%s", "--", f"{ws_slug}/{old_slug}.md"],
-        capture_output=True,
-        text=True,
-    )
-    return f"Rename: {old_slug} -> {new_slug}" in result.stdout.splitlines()
+def _find_commit(ws_slug: str, page: Page, sha: str) -> tuple[str, HistoryEntry, bool] | None:
+    """(slug the file had, commit, whether it is the page's first), only among its own commits."""
+    if not _SHA_RE.fullmatch(sha):
+        return None
+    commits = _own_commits(ws_slug, page, _ALL)
+    for name, entry in commits:
+        if entry.sha.startswith(sha.lower()) or sha.lower().startswith(entry.sha):
+            return name, entry, entry is commits[-1][1]
+    return None
 
 
 def get_page_version(ws_slug: str, page: Page, sha: str) -> str | None:
-    """The page's content at a commit, also from before a rename, when the file had another name."""
-    from app import db
-
-    content = get_page_at_commit(ws_slug, page.slug, sha)
-    if content is not None and db.had_content(int(page.id or 0), content):
-        return content
-    formers = _own_former_slugs(ws_slug, page, sha)
-    return formers[0][1] if formers else content
+    """The page's content at one of its commits, under whichever name the file had then."""
+    found = _find_commit(ws_slug, page, sha)
+    return get_page_at_commit(ws_slug, found[0], found[1].sha) if found else None
 
 
 def get_page_diff(ws_slug: str, page: Page, sha: str) -> str | None:
-    """What a commit changed in the page, under whichever name the file had then."""
-    diff = diff_page(ws_slug, page.slug, sha)
-    if diff == "":
-        for former, _ in _own_former_slugs(ws_slug, page, sha):
-            diff = diff or diff_page(ws_slug, former, sha)
-    return diff
+    """What a commit changed in the page: empty if it is not one of the page's commits."""
+    found = _find_commit(ws_slug, page, sha)
+    if found is None:
+        return None if diff_page(ws_slug, page.slug, sha) is None else ""
+    name, entry, is_first = found
+    return diff_page(ws_slug, name, entry.sha, whole=is_first)
 
 
-def diff_page(ws_slug: str, page_slug: str, sha: str) -> str | None:
-    """The unified diff `sha` introduced; `git show` handles the root commit."""
+def diff_page(ws_slug: str, page_slug: str, sha: str, *, whole: bool = False) -> str | None:
+    """The unified diff `sha` introduced; `git show` handles the root commit.
+
+    `whole` shows all the text as added, whatever the file held before.
+    """
     pages = _pages_dir()
     if not _SHA_RE.fullmatch(sha) or not (pages / ".git").exists():
         return None
     rel_path = f"{ws_slug}/{page_slug}.md"
+    command = ["diff", _EMPTY_TREE] if whole else ["show", "--format="]
     result = subprocess.run(
-        ["git", "-C", str(pages), "show", "--format=", "--no-color", sha, "--", rel_path],
+        ["git", "-C", str(pages), *command, "--no-color", sha, "--", rel_path],
         capture_output=True,
         text=True,
     )

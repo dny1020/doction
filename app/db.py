@@ -1097,24 +1097,6 @@ def find_page(conn, slug: str, workspace_id: int) -> Page | None:
     return _to_page(row) if row else None
 
 
-def former_slugs(page_id: int) -> list[str]:
-    with connect() as conn:
-        rows = conn.execute(
-            "SELECT slug FROM page_aliases WHERE page_id = %s ORDER BY slug", (page_id,)
-        ).fetchall()
-        return [row["slug"] for row in rows]
-
-
-def had_content(page_id: int, content: str) -> bool:
-    """Whether some recorded revision of the page has exactly this content."""
-    with connect() as conn:
-        row = conn.execute(
-            "SELECT 1 FROM knowledge_revisions WHERE page_id = %s AND content = %s LIMIT 1",
-            (page_id, content),
-        ).fetchone()
-        return row is not None
-
-
 def get_ancestors(page_id: int, workspace_id: int) -> list[PageRef]:
     """The ancestor chain from the root down to the direct parent, page excluded."""
     chain: list[PageRef] = []

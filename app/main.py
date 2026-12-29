@@ -552,7 +552,7 @@ def api_page_history(request: Request, slug: str, limit: int = 50):
     page = db.get_page(slug, wid)
     if page is None:
         raise HTTPException(status_code=404, detail="Page not found")
-    return git_repo.get_page_history(_workspace_slug(request, wid), page.slug, limit=limit)
+    return git_repo.get_page_history(_workspace_slug(request, wid), page, limit=limit)
 
 
 @api_router.get("/pages/{slug}/history/{sha}", tags=["pages"], response_model=out.PageAtCommit)

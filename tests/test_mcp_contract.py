@@ -1,6 +1,7 @@
 """What MCP promises a client: writes that happen, honest annotations and checked arguments."""
 
 import threading
+import time
 
 import pytest
 
@@ -1044,6 +1045,67 @@ def test_the_history_never_continues_into_a_page_with_the_same_text(client):
     assert _messages(client, token, "tres") == ["Rename: dos -> tres", "Save: Dos"]
     limited = _call(client, token, "get_page_history", slug="tres", limit=1)
     assert [h["message"] for h in limited] == ["Rename: dos -> tres"]
+
+
+def _login(client, email):
+    token = get_token(client, email)
+    return token, {"Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.parametrize("renamed", [False, True])
+@pytest.mark.parametrize("text", ["nuevo", "secreto"])
+def test_a_reused_workspace_name_shows_nothing_of_the_deleted_one(client, renamed, text):
+    old, old_auth = _login(client, "a@test.com")
+    new, new_auth = _login(client, "b@test.com")
+    made = client.post("/api/workspaces", json={"name": "Equipo"}, headers=old_auth).json()
+    ws = {"workspace": made["slug"]}
+    _call(client, old, "create_page", title="Plan", content="secreto uno", **ws)
+    _call(client, old, "update_page", slug="plan", content="secreto", **ws)
+    if renamed:
+        _call(client, old, "rename_page", slug="plan", new_slug="final", **ws)
+    past = [h["sha"] for h in _call(client, old, "get_page_history", slug="plan", **ws)]
+    client.delete(f"/api/workspaces/{made['slug']}", headers=old_auth)
+    time.sleep(1.1)
+
+    again = client.post("/api/workspaces", json={"name": "Equipo"}, headers=new_auth).json()
+    assert again["slug"] == made["slug"]
+    _call(client, new, "create_page", title="Mio", slug="plan", content=text, **ws)
+    slug = "plan"
+    if renamed:
+        slug = _call(client, new, "rename_page", slug="plan", new_slug="final", **ws)["slug"]
+
+    history = _call(client, new, "get_page_history", slug=slug, **ws)
+    expected = ["Rename: plan -> final"] * renamed + ["Save: Mio"]
+    assert [h["message"] for h in history] == expected
+    first = _call(client, new, "get_page_diff", slug=slug, sha=history[-1]["sha"], **ws)
+    assert f"+{text}" in first["diff"] and "\n-" not in first["diff"].split("@@")[-1]
+    params = {"ws": made["slug"]}
+    for sha in past:
+        url = f"/api/pages/{slug}/history/{sha}"
+        assert _call(client, new, "get_page_diff", slug=slug, sha=sha, **ws)["diff"] == ""
+        assert client.get(f"{url}/diff", params=params, headers=new_auth).json()["diff"] == ""
+        assert client.get(url, params=params, headers=new_auth).status_code == 404
+        restore = client.post(f"/api/pages/{slug}/restore/{sha}", params=params, headers=new_auth)
+        assert restore.status_code == 404
+        assert _error(client, new, "restore_page_version", slug=slug, sha=sha, **ws)
+
+
+def test_a_page_that_already_reused_a_file_hides_the_older_text(client, monkeypatch):
+    from app import git_repo
+
+    monkeypatch.setattr(git_repo, "_remove_older_file", lambda *args: None)
+    token, auth = _login(client, "a@test.com")
+    for text in ("secreto", "nuevo"):
+        client.post("/api/workspaces", json={"name": "Equipo"}, headers=auth)
+        _call(client, token, "create_page", title="Plan", content=text, workspace="equipo")
+        if text == "secreto":
+            client.delete("/api/workspaces/equipo", headers=auth)
+            time.sleep(1.1)
+    history = _call(client, token, "get_page_history", slug="plan", workspace="equipo")
+    assert len(history) == 1
+    sha = history[0]["sha"]
+    diff = _call(client, token, "get_page_diff", slug="plan", sha=sha, workspace="equipo")["diff"]
+    assert "+nuevo" in diff and "secreto" not in diff
 
 
 def test_a_rest_restore_leaves_the_backup_in_sync(client):

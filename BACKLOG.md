@@ -35,8 +35,8 @@ Findings from the MCP audit that are still open.
 
 - **Pages renamed during an edit before this was fixed** may still have the old `.md` in the Git
   backup and a history that starts at the rename. They are not repaired.
-- **A page created with the slug of a purged one** shows that page's commits in its history,
-  because both used the same file.
+- **Purged pages and deleted workspaces stay in the Git backup.** Their text is no longer reachable
+  through a page that reuses the name, but it is still in the repository on disk.
 - **`list_recent_changes` can miss a save** that commits after its own second was read past.
 
 ## To evaluate
