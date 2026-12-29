@@ -1,6 +1,6 @@
 [project]
 name = "doction"
-version = "0.41.0"
+version = "0.41.1"
 description = "Minimalist, markdown-first DevOps knowledge system"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
